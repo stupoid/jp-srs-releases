@@ -1,4 +1,4 @@
-import { locales } from './words.mjs?build=eb03113f43af'
+import { locales } from './words.mjs?build=409b964dc17a'
 
 export function language(value) {
   try {

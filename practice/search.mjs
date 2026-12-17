@@ -1,4 +1,4 @@
-import { normalize } from './sequence.mjs?build=eb03113f43af'
+import { normalize } from './sequence.mjs?build=409b964dc17a'
 
 export function matchesSearch(values, query) {
   const needle = normalize(query).toLowerCase()

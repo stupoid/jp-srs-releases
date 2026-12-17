@@ -1,9 +1,9 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=eb03113f43af'
-import { matchesSearch } from './search.mjs?build=eb03113f43af'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=eb03113f43af'
-import { renderRemixes, updateRemix } from './remix.mjs?build=eb03113f43af'
-import { registerExchanges } from './register.mjs?build=eb03113f43af'
-import { createPracticeAudio } from './listen.mjs?build=eb03113f43af'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=409b964dc17a'
+import { matchesSearch } from './search.mjs?build=409b964dc17a'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=409b964dc17a'
+import { renderRemixes, updateRemix } from './remix.mjs?build=409b964dc17a'
+import { registerExchanges } from './register.mjs?build=409b964dc17a'
+import { createPracticeAudio } from './listen.mjs?build=409b964dc17a'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -12,14 +12,18 @@ const voiceEnabled = document.documentElement.dataset?.practiceVoice !== 'off'
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const json = async url => (await fetch(url)).json()
+const completionStep = 6
+const productionStep = 7
+const productionExampleIndex = 6 // ex07
 let deck, furigana, sets, item, story, result, track = 'social'
 let locale = 'en', screen = 'home', step = 0, repair = false, query = '', draft = ''
 let modelIndex = 5
+let productionExampleSeen = false
 let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=eb03113f43af'
+import { language as preference } from '../runtime/preferences.mjs?build=409b964dc17a'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -87,10 +91,10 @@ function updateStoryResults() {
   main.querySelector('#story-empty').textContent = noStories(matches.length)
 }
 
-function exampleLine(n, mode = 'show') {
+function exampleLine(n, mode = 'show', gap = '<span class="gap">　</span>') {
   const e = item.examples[n]
   const f = furigana.examples[e.audioKey]
-  const center = mode === 'blank' ? '<span class="gap">　</span>' :
+  const center = mode === 'blank' ? gap :
     '<mark>' + rich([{ t: e.target, r: mode === 'show' && e.targetReading }]) + '</mark>'
   return line(rich(f.before) + center + rich(f.after))
 }
@@ -204,6 +208,25 @@ function onlineRegister() {
     translation(context.translation) + '</section>'
 }
 
+function productionChallenge() {
+  const heading = '<h2>' + t('Japanese challenge','日本語チャレンジ','日語挑戰') + '</h2>'
+  const finish = primary('finish-challenge',t('Finish','終了','完成'))
+  if (result !== null) {
+    const label = result === true ?
+      t('Matches the model','解答例と一致しています','與參考答案相符') :
+      t('Compare with the model','解答例と比べましょう','和參考答案比一比')
+    return section(heading + '<div role="status"><p>' + label + '</p>' +
+      exampleLine(productionExampleIndex) + '</div>' + finish)
+  }
+  return section(heading + '<label for="production-answer">' +
+    t('Type the missing expression or its reading.', '空欄に入る表現かその読みを入力してください。',
+      '請輸入空格中的詞語或讀音。') + '</label>' +
+    exampleLine(productionExampleIndex, 'blank', '<span class="gap" role="img" aria-label="空欄">　</span>') +
+    '<form><input lang="ja" id="production-answer" autocomplete="off" value="' + esc(draft) +
+    '"><button class="btn btn-primary next">' + t('Check','確認する','核對') + '</button></form>' +
+    btn('reveal-challenge',hint()) + btn('finish-challenge',t('Skip challenge','チャレンジをスキップ','略過挑戰')))
+}
+
 function lesson() {
   const cap = step === 4 ? t('One more try','もう一度','再試一次') :
     step === 0 ? t('Worked example','例文','例句') : step + ' / 3'
@@ -222,13 +245,16 @@ function lesson() {
       '<div id="self-check-support">' + modelSupport() + '</div>' +
       btn('another-example',t('Another example','別の例文','另一個例句'),'','btn btn-secondary') +
       notes() + primary('advance',t('Finish','終了','完成'))))
+  if (step === productionStep) return practiceBack() + productionChallenge()
   const rows = sets[track]
   const following = rows[(rows.indexOf(item) + 1) % rows.length]
   const linked = deck.stories.find(s => s.concepts.includes(item.id))
   return '<div class="hero-panel"><small>' + title(track) + '</small><h1>' +
     t('Practice complete','練習終了','練習完成') + '</h1><p lang="ja">' + esc(item.term) +
     '</p>' + btn('open', t('Next','次','下一個') + '　' + esc(following.term),following.id,'btn btn-primary') +
-    '</div>' + (linked ? btn('story',stories() + ' · ' + esc(linked.title),linked.id) : '') +
+    '</div>' + (productionExampleSeen ? '' : btn('start-challenge',
+      t('Try a Japanese challenge','日本語チャレンジに挑戦','試試日語挑戰'),'','btn btn-secondary')) +
+    (linked ? btn('story',stories() + ' · ' + esc(linked.title),linked.id) : '') +
     practiceBack()
 }
 
@@ -280,7 +306,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=eb03113f43af')
+  const { synthesize } = await import('../runtime/marine.mjs?build=409b964dc17a')
   return synthesize(text)
 })
 let active
@@ -429,9 +455,24 @@ main.onclick = event => {
     if (screen !== 'lesson' || step !== 5 || result === null) return
     stop()
     modelIndex = modelIndex === 9 ? 6 : modelIndex + 1
+    if (modelIndex === productionExampleIndex) productionExampleSeen = true
     main.querySelector('#self-check-model').innerHTML = exampleLine(modelIndex)
     main.querySelector('#self-check-support').innerHTML = modelSupport()
     return
+  }
+  if (action === 'start-challenge') {
+    if (screen !== 'lesson' || step !== completionStep || productionExampleSeen) return
+    productionExampleSeen = true
+    step = productionStep
+    return render()
+  }
+  if (action === 'reveal-challenge' || action === 'finish-challenge') {
+    if (screen !== 'lesson' || step !== productionStep) return
+    draft = ''
+    if (action === 'reveal-challenge') return answer('show')
+    step = completionStep
+    result = null
+    return render()
   }
   if (action === 'pick') return answer(Number(arg))
   if (action === 'show') return answer('show')
@@ -449,6 +490,7 @@ main.onclick = event => {
     step = 0
     repair = false
     if (action === 'open') {
+      productionExampleSeen = false
       item = deck.items.find(i => i.id === arg)
       if (!sets[track].includes(item) || screen === 'home') track = screen === 'home' ? 'social' :
         item.level === 'Conversational' ? 'talk' : item.level
@@ -470,7 +512,7 @@ main.onclick = event => {
   render()
 }
 main.oninput = event => {
-  if (event.target.id === 'answer') draft = event.target.value
+  if (event.target.id === 'answer' || event.target.id === 'production-answer') draft = event.target.value
   if (event.target.id === 'story-query') {
     storyQuery = event.target.value
     updateStoryResults()
@@ -492,6 +534,13 @@ main.onchange = event => {
 main.onsubmit = event => {
   event.preventDefault()
   if (!draft.trim()) return
+  if (screen === 'lesson' && step === productionStep) {
+    if (result !== null) return
+    const { target, targetReading } = item.examples[productionExampleIndex]
+    const matchesModel = [target, targetReading].some(form => form && normalize(form) === normalize(draft))
+    draft = ''
+    return answer(matchesModel)
+  }
   answer(bank()[step - 1].accepted.some(a => normalize(a) === normalize(draft)))
 }
 document.querySelector('#home').onclick = () => {
@@ -515,7 +564,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=eb03113f43af')
+  deck = await json('./bank.json?build=409b964dc17a')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
