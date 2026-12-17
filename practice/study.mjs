@@ -1,7 +1,7 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=61063b44117b'
-import { matchesSearch } from './search.mjs?build=61063b44117b'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=61063b44117b'
-import { renderRemixes, updateRemix } from './remix.mjs?build=61063b44117b'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=914bf3576ef7'
+import { matchesSearch } from './search.mjs?build=914bf3576ef7'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=914bf3576ef7'
+import { renderRemixes, updateRemix } from './remix.mjs?build=914bf3576ef7'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -12,11 +12,12 @@ const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt
 const json = async url => (await fetch(url)).json()
 let deck, furigana, sets, item, story, result, track = 'social'
 let locale = 'en', screen = 'home', step = 0, repair = false, query = '', draft = ''
+let modelIndex = 5
 let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=61063b44117b'
+import { language as preference } from '../runtime/preferences.mjs?build=914bf3576ef7'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -72,13 +73,19 @@ function updateStoryResults() {
   main.querySelector('#story-empty').textContent = noStories(results)
 }
 
-function example(n, mode = 'show') {
+function exampleLine(n, mode = 'show') {
   const e = item.examples[n]
   const f = furigana.examples[e.audioKey]
   const center = mode === 'blank' ? '<span class="gap">　</span>' :
     '<mark>' + rich([{ t: e.target, r: mode === 'show' && e.targetReading }]) + '</mark>'
-  const gloss = t(e.en, '', term(item).examples[n]?.en)
-  return line(rich(f.before) + center + rich(f.after)) +
+  return line(rich(f.before) + center + rich(f.after))
+}
+
+const exampleGloss = n => t(item.examples[n].en, '', term(item).examples[n]?.en)
+
+function example(n, mode = 'show') {
+  const gloss = exampleGloss(n)
+  return exampleLine(n, mode) +
     (gloss && (mode === 'show' || mode === 'blank') ? '<p>' + esc(gloss) + '</p>' : '')
 }
 
@@ -169,6 +176,8 @@ function practiceBack() {
   return btn('return', '← ' + title(practiceOrigin?.track ?? track))
 }
 
+const modelSupport = () => audio(modelIndex) + translation(exampleGloss(modelIndex))
+
 function lesson() {
   const cap = step === 4 ? t('One more try','もう一度','再試一次') :
     step === 0 ? t('Worked example','例文','例句') : step + ' / 3'
@@ -183,7 +192,10 @@ function lesson() {
     '</span><h2>' + t('Say a new sentence using this idea.', 'この意味で、新しい文を言ってみましょう。','用這個意思說一句新句子。') +
     '</h2><p>' + esc(term(item).meaning) + '</p>' +
     (result === null ? primary('show',t('Compare with an example','例文と比べる','對照例句')) :
-      example(5) + audio(5) + notes() + primary('advance',t('Finish','終了','完成'))))
+      '<div id="self-check-model" role="status">' + exampleLine(modelIndex) + '</div>' +
+      '<div id="self-check-support">' + modelSupport() + '</div>' +
+      btn('another-example',t('Another example','別の例文','另一個例句'),'','btn btn-secondary') +
+      notes() + primary('advance',t('Finish','終了','完成'))))
   const rows = sets[track]
   const following = rows[(rows.indexOf(item) + 1) % rows.length]
   const linked = deck.stories.find(s => s.concepts.includes(item.id))
@@ -258,7 +270,7 @@ async function play(control, index, speed) {
         (screen === 'reading' ? story.body : item.examples)[index].spoken
       engine ??= new AudioContext({ sampleRate: 44100 })
       await engine.resume()
-      const { synthesize } = await import('../runtime/marine.mjs?build=61063b44117b')
+      const { synthesize } = await import('../runtime/marine.mjs?build=914bf3576ef7')
       const pcm = await synthesize(text)
       if (active !== ticket) return
       const src = engine.createBufferSource()
@@ -361,6 +373,14 @@ main.onclick = event => {
     return document.querySelector('#question').focus()
   }
   if (action === 'play' || action === 'slow') return play(control,arg,action === 'play' ? 1 : 0.75)
+  if (action === 'another-example') {
+    if (screen !== 'lesson' || step !== 5 || result === null) return
+    stop()
+    modelIndex = modelIndex === 9 ? 6 : modelIndex + 1
+    main.querySelector('#self-check-model').innerHTML = exampleLine(modelIndex)
+    main.querySelector('#self-check-support').innerHTML = modelSupport()
+    return
+  }
   if (action === 'pick') return answer(Number(arg))
   if (action === 'show') return answer('show')
   if (action === 'advance' || action === 'skip') {
@@ -394,6 +414,7 @@ main.onclick = event => {
   }
   result = null
   draft = ''
+  modelIndex = 5
   render()
 }
 main.oninput = event => {
@@ -441,7 +462,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=61063b44117b')
+  deck = await json('./bank.json?build=914bf3576ef7')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
