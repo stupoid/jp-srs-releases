@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#b2d6d6"/><stop offset="1" stop-color="#f8e7c2"/>
+    </linearGradient>
+    <pattern id="drizzle" width="71" height="83" patternUnits="userSpaceOnUse">
+      <path d="M14 0 5 23M49 16 41 37M20 61 12 82M69 45 60 69" stroke="#fff" stroke-width="2" opacity=".49"/>
+    </pattern>
+    <pattern id="ripples" width="112" height="36" patternUnits="userSpaceOnUse">
+      <path d="M3 7h47M31 14h27M68 27h36" fill="none" stroke="#8cc2bf" stroke-width="3"/>
+    </pattern>
+    <g id="pine">
+      <path d="M0 0v-97" stroke="#132f48" stroke-width="5"/>
+      <path d="M0-114-16-80-7-83-27-57-13-59-34-31-12-34-44-8 0-17 44-8 13-34 35-31 13-59 26-57 7-83 16-80Z" fill="#173b51"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v300H0z"/>
+  <circle cx="555" cy="95" r="58" fill="#fff2cc"/>
+  <path fill="#8ab4bb" d="M0 153 98 112l34 10 57-33 39 21 55-17 85 60 84 37H0Z"/>
+  <path fill="#517e90" d="m213 195 168-78 28 5 55-26 56 37 26-7 67 42 107-40v102H213Z"/>
+  <path fill="#2c586b" d="M0 117q65 2 140 42t244 52H0Zm430 95q50-25 95-27t195-82v117Z"/>
+  <path fill="#508b94" d="M0 207h720v93H0z"/>
+  <path fill="url(#ripples)" d="M0 215h720v85H0z"/>
+  <path fill="#173b51" d="M0 179Q49 191 107 236T331 293L355 300H0ZM720 143q-77 59-161 74h161Z"/>
+  <use href="#pine" transform="translate(29 204) scale(1.4)"/>
+  <use href="#pine" transform="translate(83 224) scale(.94)"/>
+  <use href="#pine" transform="translate(680 190) scale(1.05)"/>
+  <use href="#pine" transform="translate(626 209) scale(.68)"/>
+  <path fill="url(#drizzle)" d="M0 0h720v300H0z"/>
+  <g transform="translate(289 120) rotate(-12)">
+    <path d="M0-64V94q0 28 20 27t16-20" stroke="#142e42" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M-138 37Q-122-45 0-55 117-47 138 37Q98 12 66 34 34 10 0 33-33 10-66 34-98 12-138 37Z" fill="#be412d"/>
+    <path d="M0-55Q-50-27-66 34-98 12-138 37-117-44 0-55M0-55Q50-27 66 34 34 10 0 33Z" fill="#eb6840"/>
+    <path d="M0-55Q-41-28-66 34M0-55Q47-28 66 34M0-55V33" stroke="#ffe5b2" stroke-width="2" fill="none" opacity=".65"/>
+  </g>
+</svg>

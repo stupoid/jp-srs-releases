@@ -1,0 +1,153 @@
+{
+  "packs": [
+    {
+      "id": "rain",
+      "level": "N5",
+      "provenance": {
+        "basis": "Everyday rain and umbrella vocabulary",
+        "intent": "Retrieve an umbrella request and read a short exchange",
+        "review": "reviewed",
+        "source": "Original jp-srs starter pack"
+      },
+      "records": [
+        {
+          "id": "ask-to-borrow",
+          "kind": "self",
+          "ref": "borrow",
+          "support": {
+            "en": {
+              "explanation": "Compare your request with the example. Other polite requests may work too.",
+              "prompt": "Ask someone to lend you an umbrella in Japanese."
+            },
+            "ja": {
+              "explanation": "例と比べましょう。ほかの丁寧な言い方もあります。",
+              "prompt": "雨が降っています。傘を借りたいとき、どう頼みますか。"
+            },
+            "zh-Hant-TW": {
+              "explanation": "和例句比較看看。其他有禮貌的說法也可能適用。",
+              "prompt": "請用日文開口向別人借一把傘。"
+            }
+          }
+        },
+        {
+          "audio": {
+            "lang": "ja",
+            "mode": "tts",
+            "status": "pending",
+            "text": "傘を貸してください。"
+          },
+          "id": "borrow",
+          "kind": "example",
+          "reading": "かさをかしてください。",
+          "support": {
+            "en": {
+              "explanation": "貸す means to lend.",
+              "translation": "Please lend me an umbrella."
+            },
+            "ja": {
+              "explanation": "「貸す」は、あとで返してもらう約束で人に物を渡すことです。"
+            },
+            "zh-Hant-TW": {
+              "explanation": "「貸す」是借出。",
+              "translation": "請借我一把傘。"
+            }
+          },
+          "target": "傘を貸してください。",
+          "term": "umbrella"
+        },
+        {
+          "audio": {
+            "lang": "ja",
+            "mode": "tts",
+            "status": "pending",
+            "text": "雨です。ミナさんは傘を持っていません。「傘を貸してください。」「はい、どうぞ。」"
+          },
+          "id": "rainy-day",
+          "kind": "story",
+          "reading": "あめです。みなさんはかさをもっていません。「かさをかしてください。」「はい、どうぞ。」",
+          "support": {
+            "en": {
+              "summary": "Mina asks for help.",
+              "title": "A rainy day",
+              "translation": "It’s raining. Mina has no umbrella. “Please lend me an umbrella.” “Of course, here you are.”"
+            },
+            "ja": {
+              "summary": "ミナさんが助けを求めます。",
+              "title": "雨の日"
+            },
+            "zh-Hant-TW": {
+              "summary": "美奈向人求助。",
+              "title": "下雨天",
+              "translation": "下雨了。美奈沒有傘。「請借我一把傘。」「好，請用。」"
+            }
+          },
+          "target": "雨です。ミナさんは傘を持っていません。「傘を貸してください。」「はい、どうぞ。」"
+        },
+        {
+          "audio": {
+            "key": "kasa",
+            "lang": "ja",
+            "mode": "term",
+            "status": "pending"
+          },
+          "id": "umbrella",
+          "kind": "term",
+          "reading": "かさ",
+          "support": {
+            "en": {
+              "gloss": "umbrella",
+              "notes": "Use 本 to count umbrellas."
+            },
+            "ja": {
+              "gloss": "雨を防ぐためにさすもの",
+              "notes": "傘は「本」で数えます。"
+            },
+            "zh-Hant-TW": {
+              "gloss": "雨傘",
+              "notes": "日文用「本」來數傘。"
+            }
+          },
+          "target": "傘"
+        },
+        {
+          "answer": "parasol",
+          "id": "umbrella-meaning",
+          "kind": "choice",
+          "options": [
+            "shoe",
+            "parasol"
+          ],
+          "ref": "umbrella",
+          "support": {
+            "en": {
+              "explanation": "傘 means umbrella.",
+              "options": {
+                "parasol": "umbrella",
+                "shoe": "shoe"
+              },
+              "prompt": "What does this word mean?"
+            },
+            "ja": {
+              "explanation": "雨の日に傘をさします。",
+              "options": {
+                "parasol": "雨の日にさすもの",
+                "shoe": "足に履くもの"
+              },
+              "prompt": "どんなものですか。"
+            },
+            "zh-Hant-TW": {
+              "explanation": "「傘」是雨傘。",
+              "options": {
+                "parasol": "雨傘",
+                "shoe": "鞋子"
+              },
+              "prompt": "這個詞是什麼意思？"
+            }
+          }
+        }
+      ],
+      "version": 1
+    }
+  ],
+  "version": 1
+}
