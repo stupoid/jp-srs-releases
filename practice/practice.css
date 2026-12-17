@@ -51,6 +51,10 @@ input { font-size:18px; border-radius:var(--radius); border:1px solid var(--line
 details { margin:8px 0 }
 summary { cursor:pointer; color:var(--accent); padding:10px 0; font-weight:600 }
 details p { color:var(--muted) }
+.story-vocabulary { margin:0; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius) }
+.story-vocabulary h3 { display:inline; font:inherit }
+.story-term { margin:0; border-top:1px solid var(--line) }
+.story-term .btn { display:inline-flex; width:auto; margin:8px 0; padding:8px 12px; box-shadow:none }
 .good { color:var(--success) }
 .choice-contrast { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .choice-contrast dt { font-weight:600 }

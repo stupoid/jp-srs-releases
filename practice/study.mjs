@@ -1,7 +1,7 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=2b04307038da'
-import { matchesSearch } from './search.mjs?build=2b04307038da'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=2b04307038da'
-import { renderRemixes, updateRemix } from './remix.mjs?build=2b04307038da'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=61063b44117b'
+import { matchesSearch } from './search.mjs?build=61063b44117b'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=61063b44117b'
+import { renderRemixes, updateRemix } from './remix.mjs?build=61063b44117b'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -16,7 +16,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=2b04307038da'
+import { language as preference } from '../runtime/preferences.mjs?build=61063b44117b'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -194,6 +194,17 @@ function lesson() {
     practiceBack()
 }
 
+function storyVocabulary() {
+  const entries = story.concepts.map(id => deck.items.find(i => i.id === id)).filter(Boolean)
+  if (!entries.length) return ''
+  const heading = t('Story vocabulary','読み物の語彙','故事詞彙')
+  const practice = t('Practice this term','この語を練習','練習這個詞')
+  return list('<details class="story-vocabulary"><summary><h3>' + heading + '</h3></summary>' +
+    entries.map(entry => '<details class="story-term"><summary lang="ja">' + esc(entry.term) +
+      '</summary><div lang="ja">' + esc(entry.reading) + '</div><div>' + esc(term(entry).meaning) +
+      '</div>' + btn('open',practice,entry.id,'btn btn-secondary') + '</details>').join('') + '</details>')
+}
+
 function reading() {
   const local = deck.locales[locale]?.stories[story.id]
   const { body, continuation } = furigana.stories[story.id]
@@ -204,10 +215,8 @@ function reading() {
     '<h3>' + t('The next scene','続きの場面','接下來的情節') + '</h3>' +
     story.continuation.map((s,n) => line(rich(continuation[n])) +
       translation(t(s.en,'',local?.continuationBase?.[n]))).join('')
-  const linkedVocabulary = () =>
-    list(story.concepts.map(id => btn('open',esc(deck.items.find(i => i.id === id).term),id)).join(''))
   if (!q) return section(content + '<p>' + t('Reading complete','読了','閱讀完成') + '</p>' +
-    nextScene() + linkedVocabulary() +
+    nextScene() + storyVocabulary() +
     renderRemixes(story.remixTemplates, local?.remixTemplates, locale, remixSelections, esc) +
     primary('home',stories()))
   const showQuestions = t('Show questions','質問を表示','顯示問題')
@@ -217,8 +226,7 @@ function reading() {
     const gloss = t(s.en,'',local?.bodyBase?.[n])
     return sentence(n) + audio(n) + translation(gloss)
   }).join('')
-  if (readingOnly) return section(content + nextScene() +
-    '<h3>' + t('Story vocabulary','読み物の語彙','故事詞彙') + '</h3>' + linkedVocabulary() +
+  if (readingOnly) return section(content + nextScene() + storyVocabulary() +
     primary('questions',showQuestions))
   const zh = local?.questions?.[q.id]
   const values = zh?.options || q.options.map(o => o[locale])
@@ -226,7 +234,8 @@ function reading() {
     esc(zh?.prompt || q.prompt[locale]) + '</h2>'
   const feedback = () => response(values,q.answer,values[q.answer],sentence(q.evidence) +
     '<p>' + esc(zh?.explanation || q.explanation[locale]) + '</p>') + primary('advance',next())
-  return section(content + prompt + (result === null ? choices(values, optionOrder(story.id, q)) : feedback()))
+  return section(content + prompt + (result === null ? choices(values, optionOrder(story.id, q)) : feedback()) +
+    storyVocabulary())
 }
 
 let active, engine
@@ -249,7 +258,7 @@ async function play(control, index, speed) {
         (screen === 'reading' ? story.body : item.examples)[index].spoken
       engine ??= new AudioContext({ sampleRate: 44100 })
       await engine.resume()
-      const { synthesize } = await import('../runtime/marine.mjs?build=2b04307038da')
+      const { synthesize } = await import('../runtime/marine.mjs?build=61063b44117b')
       const pcm = await synthesize(text)
       if (active !== ticket) return
       const src = engine.createBufferSource()
@@ -296,6 +305,10 @@ function answer(value) {
   render()
 }
 
+function restoreOpenDetails(open) {
+  main.querySelectorAll('details').forEach((node,i) => { if (open[i]) node.open = true })
+}
+
 function returnFromPractice() {
   const origin = practiceOrigin
   practiceOrigin = undefined
@@ -321,6 +334,7 @@ function returnFromPractice() {
     step = 0
   }
   render(false)
+  if (origin.openDetails) restoreOpenDetails(origin.openDetails)
   const selected = Array.from(main.querySelectorAll('[data-do="open"]'))
     .find(button => button.dataset.arg === origin.concept) ?? main
   selected.focus({ preventScroll: true })
@@ -356,7 +370,9 @@ main.onclick = event => {
     if (action === 'open' && screen === 'browse') {
       practiceOrigin = { screen, track, query, concept: arg, scrollY: window.scrollY }
     } else if (action === 'open' && screen === 'reading') {
-      practiceOrigin = { screen, story, step, readingOnly, result, concept: arg, scrollY: window.scrollY }
+      const reader = control.closest?.('.sheet')
+      const openDetails = reader && Array.from(reader.querySelectorAll('details'), node => node.open)
+      practiceOrigin = { screen, story, step, readingOnly, result, openDetails, concept: arg, scrollY: window.scrollY }
     } else if (action !== 'open' || screen !== 'lesson') practiceOrigin = undefined
     step = 0
     repair = false
@@ -417,7 +433,7 @@ ruby.onclick = () => {
   // Only readings change here. Changing the task or language starts with closed help.
   const open = Array.from(main.querySelectorAll('details'), node => node.open)
   render(false)
-  main.querySelectorAll('details').forEach((node,i) => { if (open[i]) node.open = true })
+  restoreOpenDetails(open)
 }
 language.onchange = () => {
   locale = preference(language.value)
@@ -425,7 +441,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=2b04307038da')
+  deck = await json('./bank.json?build=61063b44117b')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
