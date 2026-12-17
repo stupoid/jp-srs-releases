@@ -1,11 +1,12 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=3479f1dc83f0'
-import { matchesSearch } from './search.mjs?build=3479f1dc83f0'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=3479f1dc83f0'
-import { renderRemixes, updateRemix } from './remix.mjs?build=3479f1dc83f0'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=2b04307038da'
+import { matchesSearch } from './search.mjs?build=2b04307038da'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=2b04307038da'
+import { renderRemixes, updateRemix } from './remix.mjs?build=2b04307038da'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
 const ruby = document.querySelector('#ruby')
+const voiceEnabled = document.documentElement.dataset?.practiceVoice !== 'off'
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const json = async url => (await fetch(url)).json()
@@ -15,7 +16,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=3479f1dc83f0'
+import { language as preference } from '../runtime/preferences.mjs?build=2b04307038da'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -35,7 +36,7 @@ const next = () => t('Continue','次へ','繼續')
 const rich = tokens => tokens.map(({ t, r }) => !r || ruby.ariaPressed === 'false' ? esc(t) :
   '<ruby>' + esc(t) + '<rt>' + esc(r) + '</rt></ruby>').join('')
 const line = markup => '<div lang="ja" class="jp line">' + markup + '</div>'
-const audio = (index = 'term') => '<div class="controls">' +
+const audio = (index = 'term') => !voiceEnabled ? '' : '<div class="controls">' +
   btn('play','▷ ' + t('Listen','聞く','播放'),index) + btn('slow','▷ 0.75×',index) + '</div>'
 
 function storyResults() {
@@ -135,7 +136,10 @@ function choiceRepair(selected, keyed, explanation) {
 function exercise() {
   const q = bank()[step - 1]
   const e = q.exampleIndex
-  let content = '<span class="label">' + esc(q.label) + '</span>'
+  const cloze = q.type === 'listening_cloze_type'
+  const textOnly = cloze && !voiceEnabled
+  const label = textOnly ? t('Fill the gap','穴埋め','填空') : q.label
+  let content = '<span class="label">' + esc(label) + '</span>'
   if (result !== null) {
     const options = q.options?.map(o => o.text)
     const correct = q.typed ? true : q.options.findIndex(o => o.correct)
@@ -146,14 +150,16 @@ function exercise() {
       response(options,correct,options?.[correct] || q.answer.primary,explanation)
     return content + feedback + primary('advance',next())
   }
-  const listening = q.type === 'listening_cloze_type'
-  content += '<h2>' + esc(q.prompt) + '</h2>' + example(e, q.mode) + (listening ? audio(e) : '')
+  const prompt = textOnly ? t('Type the missing expression or its reading.',
+    '空欄に入る表現かその読みを入力してください。','請輸入空格中的詞語或讀音。') : q.prompt
+  content += '<h2>' + esc(prompt) + '</h2>' + example(e, q.mode) + (cloze ? audio(e) : '')
   if (q.typed) {
     content += '<form><input lang="ja" id="answer" aria-label="日本語" autocomplete="off" value="' +
       esc(draft) + '" placeholder="日本語"><button class="btn btn-primary next">' +
       t('Check','確認する','核對') + '</button></form>'
   } else content += choices(q.options.map(o => o.text))
-  return content + btn('show',hint()) + (listening ? btn('skip',t('Skip audio','聞き取りを飛ばす','略過聽力')) : '')
+  const skip = textOnly ? t('Skip','スキップ','略過') : t('Skip audio','聞き取りを飛ばす','略過聽力')
+  return content + btn('show',hint()) + (cloze ? btn('skip',skip) : '')
 }
 
 function practiceBack() {
@@ -243,7 +249,7 @@ async function play(control, index, speed) {
         (screen === 'reading' ? story.body : item.examples)[index].spoken
       engine ??= new AudioContext({ sampleRate: 44100 })
       await engine.resume()
-      const { synthesize } = await import('../runtime/marine.mjs?build=3479f1dc83f0')
+      const { synthesize } = await import('../runtime/marine.mjs?build=2b04307038da')
       const pcm = await synthesize(text)
       if (active !== ticket) return
       const src = engine.createBufferSource()
@@ -267,8 +273,9 @@ function render(scroll = true) {
   stop()
   document.documentElement.lang = locale
   document.querySelector('#today').textContent = t('Today','今日','今天')
-  document.querySelector('#status').textContent = t('Practice · No progress saved · Audio unverified',
-    '練習・記録なし・音声未確認','練習・不儲存進度・語音未確認')
+  document.querySelector('#status').textContent = voiceEnabled ?
+    t('Practice · No progress saved · Audio unverified','練習・記録なし・音声未確認','練習・不儲存進度・語音未確認') :
+    t('Text practice · No progress saved','文字で練習・記録なし','文字練習・不儲存進度')
   main.innerHTML = screen === 'home' ? home() : screen === 'lesson' ? lesson() :
     screen === 'reading' ? reading() : '<h2>' + title(track) + '</h2><input type="search" id="query" value="' +
     esc(query) + '" placeholder="' + t('Search','検索','搜尋') + '">' + list(results())
@@ -418,7 +425,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=3479f1dc83f0')
+  deck = await json('./bank.json?build=2b04307038da')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
