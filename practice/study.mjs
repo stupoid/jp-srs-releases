@@ -1,7 +1,8 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=914bf3576ef7'
-import { matchesSearch } from './search.mjs?build=914bf3576ef7'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=914bf3576ef7'
-import { renderRemixes, updateRemix } from './remix.mjs?build=914bf3576ef7'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=ce3bc5be3bad'
+import { matchesSearch } from './search.mjs?build=ce3bc5be3bad'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=ce3bc5be3bad'
+import { renderRemixes, updateRemix } from './remix.mjs?build=ce3bc5be3bad'
+import { registerExchanges } from './register.mjs?build=ce3bc5be3bad'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -17,7 +18,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=914bf3576ef7'
+import { language as preference } from '../runtime/preferences.mjs?build=ce3bc5be3bad'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -178,6 +179,18 @@ function practiceBack() {
 
 const modelSupport = () => audio(modelIndex) + translation(exampleGloss(modelIndex))
 
+function onlineRegister() {
+  if (!Object.hasOwn(registerExchanges, item.id)) return ''
+  const { turns, neutral, [locale]: context } = registerExchanges[item.id]
+  return '<section class="online-register"><h3>' + t('Online exchange','ネットでのやりとり','網路對話') +
+    '</h3><dl><dt>' + t('Relationship','関係','關係') + '</dt><dd>' + esc(context.relationship) +
+    '</dd><dt>' + t('Channel','場面','管道') + '</dt><dd>' + esc(context.channel) + '</dd></dl>' +
+    '<p><span lang="ja">A：' + esc(turns[0]) + '</span><br><span lang="ja">B：' +
+    esc(turns[1]) + '</span></p><h4>' + t('Neutral alternative','より中立的な言い方','較中性的說法') +
+    '</h4><p lang="ja">' + esc(neutral) + '</p><p>' + esc(context.note) + '</p>' +
+    translation(context.translation) + '</section>'
+}
+
 function lesson() {
   const cap = step === 4 ? t('One more try','もう一度','再試一次') :
     step === 0 ? t('Worked example','例文','例句') : step + ' / 3'
@@ -185,7 +198,7 @@ function lesson() {
   if (step === 0) return top + section('<span class="label">' + esc(item.level === 'Conversational' ?
     title('talk') : item.level) + '</span><h1 lang="ja">' + rich([{t:item.term,r:item.reading}]) +
     '</h1><h2>' + esc(term(item).meaning) + '</h2>' + (item.audioTermDisabled ? '' : audio()) +
-    '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) +
+    '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) + onlineRegister() +
     primary('advance', t('Try three checks','３問に挑戦','練習三題')))
   if (step <= 4) return top + section(exercise())
   if (step === 5) return practiceBack() + section('<span class="label">' + t('Self-check','自己確認','自我檢查') +
@@ -270,7 +283,7 @@ async function play(control, index, speed) {
         (screen === 'reading' ? story.body : item.examples)[index].spoken
       engine ??= new AudioContext({ sampleRate: 44100 })
       await engine.resume()
-      const { synthesize } = await import('../runtime/marine.mjs?build=914bf3576ef7')
+      const { synthesize } = await import('../runtime/marine.mjs?build=ce3bc5be3bad')
       const pcm = await synthesize(text)
       if (active !== ticket) return
       const src = engine.createBufferSource()
@@ -462,7 +475,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=914bf3576ef7')
+  deck = await json('./bank.json?build=ce3bc5be3bad')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
