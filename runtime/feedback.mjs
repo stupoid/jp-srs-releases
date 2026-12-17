@@ -1,4 +1,4 @@
-import { escapeText as e, button, target } from './presentation.mjs?build=7877b495f39b'
+import { escapeText as e, button, target } from './presentation.mjs?build=4d7f4307e094'
 
 export function verdict(question, choice) {
   if (question.kind !== 'choice' || (choice !== '' && !question.options.includes(choice))) {

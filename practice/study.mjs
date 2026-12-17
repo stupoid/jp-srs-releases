@@ -1,14 +1,15 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=7877b495f39b'
-import { matchesSearch } from './search.mjs?build=7877b495f39b'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=7877b495f39b'
-import { renderRemixes, updateRemix } from './remix.mjs?build=7877b495f39b'
-import { registerExchanges } from './register.mjs?build=7877b495f39b'
-import { createPracticeAudio } from './listen.mjs?build=7877b495f39b'
-import { storyToneChecks } from './tone.mjs?build=7877b495f39b'
-import { storySubjectChecks } from './inference.mjs?build=7877b495f39b'
-import { createPracticeNotebook } from './notebook.mjs?build=7877b495f39b'
-import { varietyRetrievalIndex } from './variety.mjs?build=7877b495f39b'
-import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=7877b495f39b'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=4d7f4307e094'
+import { matchesSearch } from './search.mjs?build=4d7f4307e094'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=4d7f4307e094'
+import { renderRemixes, updateRemix } from './remix.mjs?build=4d7f4307e094'
+import { registerExchanges } from './register.mjs?build=4d7f4307e094'
+import { createPracticeAudio } from './listen.mjs?build=4d7f4307e094'
+import { renderListenRepeat } from './shadow.mjs?build=4d7f4307e094'
+import { storyToneChecks } from './tone.mjs?build=4d7f4307e094'
+import { storySubjectChecks } from './inference.mjs?build=4d7f4307e094'
+import { createPracticeNotebook } from './notebook.mjs?build=4d7f4307e094'
+import { varietyRetrievalIndex } from './variety.mjs?build=4d7f4307e094'
+import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=4d7f4307e094'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -35,7 +36,7 @@ let concepts, notebook
 let listeningFailed = false
 const missedConcepts = new Set()
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=7877b495f39b'
+import { language as preference } from '../runtime/preferences.mjs?build=4d7f4307e094'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
@@ -268,7 +269,9 @@ function practiceBack() {
   return btn('return', '← ' + title(practiceOrigin?.track ?? track))
 }
 
-const modelSupport = () => audio(modelIndex) + translation(exampleGloss(modelIndex))
+const modelSupport = () => '<div id="self-check-reference">' +
+  audio(modelIndex) + translation(exampleGloss(modelIndex)) + '</div>' +
+  (voiceEnabled ? renderListenRepeat(modelIndex, exampleLine(modelIndex), t, btn) : '')
 
 function onlineRegister() {
   if (!Object.hasOwn(registerExchanges, item.id)) return ''
@@ -440,21 +443,19 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=7877b495f39b')
+  const { synthesize } = await import('../runtime/marine.mjs?build=4d7f4307e094')
   return synthesize(text)
 })
 let active
 function stop() {
   if (!active) return
-  const { controller, control, label, status, sentence } = active
+  const { controller, control, label, status, passage, sentence } = active
   active = null
   controller.abort()
   control.textContent = label
   sentence?.removeAttribute('aria-current')
-  if (status) {
-    status.textContent = ''
-    control.parentElement.classList.remove('passage-playing')
-  }
+  if (status) status.textContent = ''
+  if (passage) control.parentElement.classList.remove('passage-playing')
 }
 
 async function play(control, index, speed) {
@@ -462,19 +463,19 @@ async function play(control, index, speed) {
   stop()
   if (same || !voiceEnabled) return
   const passage = control.dataset.do === 'play-passage'
-  const status = passage ? main.querySelector('#passage-status') : null
-  const label = passage ? passageLabel() : listenLabel(speed)
+  const shadow = control.dataset.do === 'shadow-replay'
+  const status = passage ? main.querySelector('#passage-status') :
+    shadow ? main.querySelector('#shadow-status') : null
+  const label = passage ? passageLabel() : shadow ? control.textContent : listenLabel(speed)
   const controller = new AbortController()
-  const ticket = { control, label, controller, status }
+  const ticket = { control, label, controller, status, passage }
   const listeningCheck = screen === 'lesson' && step === 3 && result === null &&
     Number(index) === bank()[step - 1].exampleIndex
   active = ticket
   control.textContent = passage ? t('Stop passage','本文の再生を停止','停止播放本文') :
     '■ ' + t('Stop','停止','停止')
-  if (status) {
-    status.textContent = t('Preparing audio…','音声を準備中…','正在準備語音…')
-    control.parentElement.classList.add('passage-playing')
-  }
+  if (status) status.textContent = t('Preparing audio…','音声を準備中…','正在準備語音…')
+  if (passage) control.parentElement.classList.add('passage-playing')
   try {
     const sentences = passage ? story.body.map(sentence => sentence.spoken) :
       [index === 'term' ? item.audioText || item.reading :
@@ -485,7 +486,8 @@ async function play(control, index, speed) {
       speed,
       onSentence(n) {
         if (listeningCheck) listeningFailed = false
-        if (!status) return
+        if (shadow) status.textContent = t('Playing the model…','例文を再生中…','正在播放例句…')
+        if (!passage) return
         ticket.sentence?.removeAttribute('aria-current')
         ticket.sentence = lines[n]
         ticket.sentence.setAttribute('aria-current', 'true')
@@ -493,7 +495,9 @@ async function play(control, index, speed) {
         status.textContent = t('Playing sentence ' + count, '再生中の文 ' + count, '正在播放第 ' + count + ' 句')
       }
     })
-    if (active === ticket) stop()
+    if (active !== ticket) return
+    stop()
+    if (shadow) status.textContent = t('Now repeat aloud.','では、声に出してまねしましょう。','現在請開口跟讀。')
   } catch {
     if (active !== ticket) return
     if (listeningCheck) listeningFailed = true
@@ -501,7 +505,22 @@ async function play(control, index, speed) {
     const message = t('Audio unavailable','音声なし','無法播放')
     if (status) status.textContent = message
     else control.textContent = message
+    if (shadow) {
+      control.disabled = true
+      if (document.activeElement === control) main.querySelector('[data-do="shadow-exit"]').focus()
+    }
   }
+}
+
+const hasListenRepeat = () => voiceEnabled && screen === 'lesson' && step === 5 && result !== null
+
+function showListenRepeat(open, focus = true) {
+  const opener = main.querySelector('#shadow-open')
+  opener.hidden = open
+  main.querySelector('#self-check-model').hidden = open
+  main.querySelector('#self-check-reference').hidden = open
+  main.querySelector('#shadow-panel').hidden = !open
+  if (focus) (open ? main.querySelector('#shadow-prompt') : opener).focus()
 }
 
 function render(scroll = true) {
@@ -641,12 +660,24 @@ main.onclick = event => {
   if (action === 'play' || action === 'slow' || action === 'play-passage') {
     return play(control, arg, action === 'slow' ? 0.75 : 1)
   }
+  if (action === 'shadow-open' || action === 'shadow-exit' || action === 'shadow-replay') {
+    if (!hasListenRepeat()) return
+    const panel = main.querySelector('#shadow-panel')
+    if (action === 'shadow-replay') {
+      if (!panel.hidden && !control.disabled && Number(arg) === modelIndex) return play(control, arg, 1)
+      return
+    }
+    stop()
+    return showListenRepeat(action === 'shadow-open')
+  }
   if (action === 'another-example') {
     if (screen !== 'lesson' || step !== 5 || result === null) return
     stop()
     modelIndex = modelIndex === 9 ? 6 : modelIndex + 1
     if (modelIndex === productionExampleIndex) productionExampleSeen = true
-    main.querySelector('#self-check-model').innerHTML = exampleLine(modelIndex)
+    const model = main.querySelector('#self-check-model')
+    model.hidden = false
+    model.innerHTML = exampleLine(modelIndex)
     main.querySelector('#self-check-support').innerHTML = modelSupport()
     return
   }
@@ -774,7 +805,9 @@ ruby.onclick = () => {
   if (!sets) return
   // Only readings change here. Changing the task or language starts with closed help.
   const open = Array.from(main.querySelectorAll('details'), node => node.open)
+  const repeatOpen = hasListenRepeat() && !main.querySelector('#shadow-panel').hidden
   render(false)
+  if (repeatOpen) showListenRepeat(true, false)
   restoreOpenDetails(open)
 }
 language.onchange = () => {
@@ -783,7 +816,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=7877b495f39b')
+  deck = await json('./bank.json?build=4d7f4307e094')
   furigana = deck.annotations
   sets = groups(deck.items)
   concepts = new Map(deck.items.map(concept => [concept.id, concept]))
