@@ -1,5 +1,5 @@
-import { button, escapeText as e, listen, target } from './presentation.mjs?build=409b964dc17a'
-import { verdict } from './feedback.mjs?build=409b964dc17a'
+import { button, escapeText as e, listen, target } from './presentation.mjs?build=9f9068287b14'
+import { verdict } from './feedback.mjs?build=9f9068287b14'
 
 const box = html => '<article class="panel inset">' + html + '</article>'
 const note = text => '<p class="muted">' + e(text) + '</p>'

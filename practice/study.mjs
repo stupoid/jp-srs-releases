@@ -1,9 +1,10 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=409b964dc17a'
-import { matchesSearch } from './search.mjs?build=409b964dc17a'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=409b964dc17a'
-import { renderRemixes, updateRemix } from './remix.mjs?build=409b964dc17a'
-import { registerExchanges } from './register.mjs?build=409b964dc17a'
-import { createPracticeAudio } from './listen.mjs?build=409b964dc17a'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=9f9068287b14'
+import { matchesSearch } from './search.mjs?build=9f9068287b14'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=9f9068287b14'
+import { renderRemixes, updateRemix } from './remix.mjs?build=9f9068287b14'
+import { registerExchanges } from './register.mjs?build=9f9068287b14'
+import { createPracticeAudio } from './listen.mjs?build=9f9068287b14'
+import { storyToneChecks } from './tone.mjs?build=9f9068287b14'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -23,7 +24,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=409b964dc17a'
+import { language as preference } from '../runtime/preferences.mjs?build=9f9068287b14'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -269,6 +270,18 @@ function storyVocabulary() {
       '</div>' + btn('open',practice,entry.id,'btn btn-secondary') + '</details>').join('') + '</details>')
 }
 
+function storyToneCheck() {
+  const check = storyToneChecks[story.id]
+  if (!check) return ''
+  const { prompt, context } = check[locale]
+  return '<section class="story-tone"><h3>' +
+    t('Tone self-check','話し方の自己チェック','語氣自我檢查') + '</h3><p>' + esc(prompt) +
+    '</p><p class="jp" lang="ja">' + esc(check.casual) + '</p><details><summary>' +
+    t('Compare with an example','例文と比べる','對照例句') + '</summary>' +
+    '<div class="jp" lang="ja">' + esc(check.alternative) + '</div><div>' +
+    esc(context) + '</div></details></section>'
+}
+
 function reading() {
   const local = deck.locales[locale]?.stories[story.id]
   const { body, continuation } = furigana.stories[story.id]
@@ -282,7 +295,7 @@ function reading() {
   if (!q) return section(content + '<p>' + t('Reading complete','読了','閱讀完成') + '</p>' +
     nextScene() + storyVocabulary() +
     renderRemixes(story.remixTemplates, local?.remixTemplates, locale, remixSelections, esc) +
-    primary('home',stories()))
+    storyToneCheck() + primary('home',stories()))
   const showQuestions = t('Show questions','質問を表示','顯示問題')
   content += readingOnly ? btn('questions',showQuestions,'','btn btn-secondary') :
     btn('read-only',t('Just read','読むだけ','只閱讀'),'','btn btn-secondary')
@@ -306,7 +319,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=409b964dc17a')
+  const { synthesize } = await import('../runtime/marine.mjs?build=9f9068287b14')
   return synthesize(text)
 })
 let active
@@ -564,7 +577,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=409b964dc17a')
+  deck = await json('./bank.json?build=9f9068287b14')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
