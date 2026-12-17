@@ -45,6 +45,7 @@ input { font-size:18px; border-radius:var(--radius); border:1px solid var(--line
 .story-filters select { height:44px; box-sizing:border-box }
 .story-filters input { box-sizing:border-box }
 .story-filters button { border:1px solid var(--line); background:var(--paper) }
+#story-count { margin-top:8px }
 .story-remix { min-width:0; margin:16px 0 0; padding:12px; border:1px solid var(--line); border-radius:var(--radius) }
 .story-remix legend { font-weight:600 }
 .remix-choices { display:flex; flex-wrap:wrap; gap:8px }

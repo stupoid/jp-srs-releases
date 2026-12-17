@@ -1,9 +1,9 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=90f1961c41a2'
-import { matchesSearch } from './search.mjs?build=90f1961c41a2'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=90f1961c41a2'
-import { renderRemixes, updateRemix } from './remix.mjs?build=90f1961c41a2'
-import { registerExchanges } from './register.mjs?build=90f1961c41a2'
-import { createPracticeAudio } from './listen.mjs?build=90f1961c41a2'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=5f5e81d08416'
+import { matchesSearch } from './search.mjs?build=5f5e81d08416'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=5f5e81d08416'
+import { renderRemixes, updateRemix } from './remix.mjs?build=5f5e81d08416'
+import { registerExchanges } from './register.mjs?build=5f5e81d08416'
+import { createPracticeAudio } from './listen.mjs?build=5f5e81d08416'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -19,7 +19,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=90f1961c41a2'
+import { language as preference } from '../runtime/preferences.mjs?build=5f5e81d08416'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -44,9 +44,13 @@ const passageLabel = () => t('Play passage','本文を聞く','播放本文')
 const audio = (index = 'term') => !voiceEnabled ? '' : '<div class="controls">' +
   btn('play',listenLabel(1),index) + btn('slow',listenLabel(0.75),index) + '</div>'
 
-function storyResults() {
+function matchingStories() {
   return deck.stories.filter(s => matchesStory(s, deck.locales[locale]?.stories[s.id], locale,
-    storyLevel, storyQuery)).map(s => btn('story',
+    storyLevel, storyQuery))
+}
+
+function storyResults(matches) {
+  return matches.map(s => btn('story',
     '<strong lang="ja">' + esc(s.title) + '</strong><span>' +
     esc(s.level === 'Conversational' ? title('talk') : s.level) + ' · ' +
     esc(t(s.titleEn,s.summary && deck.locales.ja.stories[s.id].summary,
@@ -54,10 +58,12 @@ function storyResults() {
     esc(storyTopics(s, locale).join(' · ')) + '</span>',s.id)).join('')
 }
 
-const noStories = results => results ? '' : t('No matching stories','条件に合う読み物がありません','找不到符合條件的故事')
+const storyCount = count => t(count + (count === 1 ? ' matching story' : ' matching stories'),
+  '条件に合う読み物：' + count + '件', '符合條件的故事：' + count + ' 則')
+const noStories = count => count ? '' : t('No matching stories','条件に合う読み物がありません','找不到符合條件的故事')
 
 function storyShelf() {
-  const results = storyResults()
+  const matches = matchingStories()
   const options = ['', ...storyLevels].map(level => '<option value="' + level + '"' +
     (level === storyLevel ? ' selected' : '') + '>' +
     (level === '' ? t('All levels','すべてのレベル','所有程度') :
@@ -67,14 +73,18 @@ function storyShelf() {
     '<label class="story-search">' + t('Search titles and topics','題名・話題を検索','搜尋標題與主題') +
     '<input type="search" id="story-query" value="' + esc(storyQuery) + '"></label>' +
     btn('reset-stories',t('Reset filters','絞り込みをリセット','重設篩選')) +
-    '</div><div id="story-empty" role="status">' + noStories(results) + '</div>' +
-    '<div id="story-results" class="list">' + results + '</div>'
+    '</div><div id="story-count" role="status">' + storyCount(matches.length) + '</div>' +
+    '<div id="story-empty" role="status">' + noStories(matches.length) + '</div>' +
+    '<div id="story-results" class="list">' + storyResults(matches) + '</div>'
 }
 
 function updateStoryResults() {
-  const results = storyResults()
-  main.querySelector('#story-results').innerHTML = results
-  main.querySelector('#story-empty').textContent = noStories(results)
+  const matches = matchingStories()
+  main.querySelector('#story-results').innerHTML = storyResults(matches)
+  const count = main.querySelector('#story-count')
+  const label = storyCount(matches.length)
+  if (count && count.textContent !== label) count.textContent = label
+  main.querySelector('#story-empty').textContent = noStories(matches.length)
 }
 
 function exampleLine(n, mode = 'show') {
@@ -270,7 +280,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=90f1961c41a2')
+  const { synthesize } = await import('../runtime/marine.mjs?build=5f5e81d08416')
   return synthesize(text)
 })
 let active
@@ -505,7 +515,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=90f1961c41a2')
+  deck = await json('./bank.json?build=5f5e81d08416')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
