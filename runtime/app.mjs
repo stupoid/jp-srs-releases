@@ -1,11 +1,11 @@
-import { createPlayer } from './playback.mjs'
-import { libraryView } from './library.mjs'
-import { copy } from './words.mjs'
-import { language } from './preferences.mjs'
-import { plan } from './reviews.mjs'
-import { openReviews } from './store.mjs'
-import { questionView, verdict } from './feedback.mjs'
-import { button } from './presentation.mjs'
+import { createPlayer } from './playback.mjs?build=9f90de321497'
+import { libraryView } from './library.mjs?build=9f90de321497'
+import { copy } from './words.mjs?build=9f90de321497'
+import { language } from './preferences.mjs?build=9f90de321497'
+import { plan } from './reviews.mjs?build=9f90de321497'
+import { openReviews } from './store.mjs?build=9f90de321497'
+import { questionView, verdict } from './feedback.mjs?build=9f90de321497'
+import { button } from './presentation.mjs?build=9f90de321497'
 
 const credit = document.querySelector('#voice-credit')
 credit.href = 'https://zenryokukikai.com'
@@ -171,7 +171,7 @@ main.onclick = async event => {
 async function boot() {
   picker.disabled = true
   try {
-    const data = await fetch('./generated/deck.json')
+    const data = await fetch('./generated/deck.json?build=9f90de321497')
     const deck = await data.json()
     if (!data.ok || deck.version !== 1) throw new Error()
     records = deck.packs.flatMap(pack => pack.records)

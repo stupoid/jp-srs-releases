@@ -60,3 +60,7 @@ button[data-playing="failed"] { color: #913b26; background: #feece0 }
 footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 16px }
 footer { text-align: center; margin-top: 22px }
 @media(max-width: 350px) { .signature { font-size: 17px; gap: 5px } select { max-width: 48% } }
+
+.practice { display:flex; align-items:center; justify-content:space-between; min-height:56px; padding:12px 16px; margin-top:16px; background:#e0ede6; border-radius:12px; color:var(--accent); text-decoration:none; font-weight:650 }
+.practice span { display:none }
+html:lang(ja) .practice span:lang(ja), html:lang(en) .practice span:lang(en), html:lang(zh) .practice span:lang(zh) { display:inline }

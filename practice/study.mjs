@@ -1,0 +1,405 @@
+import { groups, normalize, optionOrder } from './sequence.mjs?build=9f90de321497'
+import { matchesSearch } from './search.mjs?build=9f90de321497'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=9f90de321497'
+import { renderRemixes, updateRemix } from './remix.mjs?build=9f90de321497'
+
+const main = document.querySelector('main')
+const language = document.querySelector('#language')
+const ruby = document.querySelector('#ruby')
+const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const json = async url => (await fetch(url)).json()
+let deck, furigana, sets, item, story, result, track = 'social'
+let locale = 'en', screen = 'home', step = 0, repair = false, query = '', draft = ''
+let storyLevel = '', storyQuery = ''
+let practiceOrigin
+const remixSelections = new Map()
+import { language as preference } from '../runtime/preferences.mjs?build=9f90de321497'
+const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
+const btn = (action, label, arg = '', style = '') =>
+  '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
+const primary = (action, label) => btn(action, label, '', 'btn btn-primary next')
+const more = ([label, text]) => '<details><summary>' + esc(label) + '</summary><p>' + esc(text) + '</p></details>'
+const translation = gloss => gloss ? more([t('Translation','翻訳','翻譯'),gloss]) : ''
+const term = i => deck.locales[locale]?.items[i.id] || i
+const notes = () => more([t('Usage & register','使い方','用法與語氣'),term(item).note])
+const section = s => '<article class="sheet">' + s + '</article>'
+const list = s => '<div class="list">' + s + '</div>'
+const keys = () => Object.keys(sets)
+const title = key => key === 'social' ? t('Online & slang','ネット・俗語','網路與俚語') :
+  key === 'talk' ? t('Conversation','日常会話','日常會話') : key
+const stories = () => t('Stories','読み物','故事')
+const hint = () => t('Show answer','答えを見る','看答案')
+const next = () => t('Continue','次へ','繼續')
+const rich = tokens => tokens.map(({ t, r }) => !r || ruby.ariaPressed === 'false' ? esc(t) :
+  '<ruby>' + esc(t) + '<rt>' + esc(r) + '</rt></ruby>').join('')
+const line = markup => '<div lang="ja" class="jp line">' + markup + '</div>'
+const audio = (index = 'term') => '<div class="controls">' +
+  btn('play','▷ ' + t('Listen','聞く','播放'),index) + btn('slow','▷ 0.75×',index) + '</div>'
+
+function storyResults() {
+  return deck.stories.filter(s => matchesStory(s, deck.locales[locale]?.stories[s.id], locale,
+    storyLevel, storyQuery)).map(s => btn('story',
+    '<strong lang="ja">' + esc(s.title) + '</strong><span>' +
+    esc(s.level === 'Conversational' ? title('talk') : s.level) + ' · ' +
+    esc(t(s.titleEn,s.summary && deck.locales.ja.stories[s.id].summary,
+      deck.locales['zh-Hant-TW'].stories[s.id].titleBase)) + '</span><span>' +
+    esc(storyTopics(s, locale).join(' · ')) + '</span>',s.id)).join('')
+}
+
+const noStories = results => results ? '' : t('No matching stories','条件に合う読み物がありません','找不到符合條件的故事')
+
+function storyShelf() {
+  const results = storyResults()
+  const options = ['', ...storyLevels].map(level => '<option value="' + level + '"' +
+    (level === storyLevel ? ' selected' : '') + '>' +
+    (level === '' ? t('All levels','すべてのレベル','所有程度') :
+      level === 'Conversational' ? title('talk') : level) + '</option>').join('')
+  return '<h2>' + stories() + '</h2><div class="story-filters">' +
+    '<label>' + t('Level','レベル','程度') + '<select id="story-level">' + options + '</select></label>' +
+    '<label class="story-search">' + t('Search titles and topics','題名・話題を検索','搜尋標題與主題') +
+    '<input type="search" id="story-query" value="' + esc(storyQuery) + '"></label>' +
+    btn('reset-stories',t('Reset filters','絞り込みをリセット','重設篩選')) +
+    '</div><div id="story-empty" role="status">' + noStories(results) + '</div>' +
+    '<div id="story-results" class="list">' + results + '</div>'
+}
+
+function updateStoryResults() {
+  const results = storyResults()
+  main.querySelector('#story-results').innerHTML = results
+  main.querySelector('#story-empty').textContent = noStories(results)
+}
+
+function example(n, mode = 'show') {
+  const e = item.examples[n]
+  const f = furigana.examples[e.audioKey]
+  const center = mode === 'blank' ? '<span class="gap">　</span>' :
+    '<mark>' + rich([{ t: e.target, r: mode === 'show' && e.targetReading }]) + '</mark>'
+  const gloss = t(e.en, '', term(item).examples[n]?.en)
+  return line(rich(f.before) + center + rich(f.after)) +
+    (gloss && (mode === 'show' || mode === 'blank') ? '<p>' + esc(gloss) + '</p>' : '')
+}
+
+function home() {
+  return '<div class="hero-panel"><small>' + t('QUICK PRACTICE','ミニ練習','快速練習') +
+    '　/　SNS</small><h1 lang="ja">バズる</h1><p>' +
+    t('A cat video goes viral. How would you tell a friend?', '猫の動画が大人気。友達にどう伝える？',
+      '貓咪影片爆紅了。你會怎麼跟朋友說？') + '</p>' +
+    btn('open',t('Try the lesson','練習する','開始練習') + '　→','conv-bazuru','btn btn-primary') +
+    '</div><h2>' + t('Choose a collection','テーマを選ぶ','選擇主題') + '</h2><div class="shelf">' +
+    keys().map(key => btn('browse','<strong>' + title(key) + '</strong><span>' + sets[key].length +
+      t(' concepts',' 項目',' 個項目') + '　↗</span>',key)).join('') +
+    '</div>' + storyShelf()
+}
+
+function results() {
+  const found = sets[track].filter(i => matchesSearch([i.term,i.reading,term(i).meaning,i.meaning], query))
+  return found.map(i => btn('open','<strong lang="ja">' + esc(i.term) + '</strong><span>' +
+    esc(i.reading + ' · ' + term(i).meaning) + '</span>',i.id)).join('') ||
+    t('No matches','見つかりません','找不到符合的項目')
+}
+
+function choices(values, order = values.map((_,i) => i)) {
+  return '<div class="choices">' + order.map(i => btn('pick',esc(values[i]),i)).join('') + '</div>'
+}
+
+function response(values, correct, answer, explanation) {
+  const label = result === 'show' ? t('Model answer','解答例','參考答案') :
+    result === correct ? t('Correct','正解','答對了') : t('Compare your answer','答え合わせ','核對答案')
+  const given = values ? values[result] : draft
+  return '<div role="status"><p class="' + (result === correct ? 'good' : 'label') + '">' + label +
+    '</p>' + (given && result !== correct ? '<p>✎ ' + esc(given) + '</p>' : '') +
+    '<h2>' + esc(answer) + '</h2>' + explanation + '</div>'
+}
+
+function bank() {
+  return term(item).questions
+}
+
+function choiceRepair(selected, keyed, explanation) {
+  const diagnostic = selected.diagnostic?.trim()
+  return '<div role="status"><p class="label">' +
+    t('Compare your answer','答え合わせ','核對答案') + '</p><dl class="choice-contrast">' +
+    '<div><dt>' + t('Your choice','選んだ答え','你的選擇') + '</dt><dd>' +
+    esc(selected.text) + '</dd></div><div><dt>' + t('Correct answer','正しい答え','正確答案') +
+    '</dt><dd>' + esc(keyed.text) + '</dd></div></dl>' +
+    (diagnostic ? '<p>' + esc(diagnostic) + '</p>' : '') + explanation + '<p>' +
+    t('Revisit the worked example to see how the expression is used in context.',
+      '例文に戻って、文の中でこの表現がどう使われているか確かめましょう。',
+      '回看例句，看看這個表達在句子中是怎麼用的。') + '</p></div>' +
+    '<details><summary>' + t('Worked example','例文','例句') + '</summary>' +
+    example(0) + audio(0) + '</details>'
+}
+
+function exercise() {
+  const q = bank()[step - 1]
+  const e = q.exampleIndex
+  let content = '<span class="label">' + esc(q.label) + '</span>'
+  if (result !== null) {
+    const options = q.options?.map(o => o.text)
+    const correct = q.typed ? true : q.options.findIndex(o => o.correct)
+    const explanation = example(e) + audio(e) + notes()
+    const selected = q.options?.[result]
+    const feedback = selected && !selected.correct && q.options[correct] ?
+      choiceRepair(selected,q.options[correct],explanation) :
+      response(options,correct,options?.[correct] || q.answer.primary,explanation)
+    return content + feedback + primary('advance',next())
+  }
+  const listening = q.type === 'listening_cloze_type'
+  content += '<h2>' + esc(q.prompt) + '</h2>' + example(e, q.mode) + (listening ? audio(e) : '')
+  if (q.typed) {
+    content += '<form><input lang="ja" id="answer" aria-label="日本語" autocomplete="off" value="' +
+      esc(draft) + '" placeholder="日本語"><button class="btn btn-primary next">' +
+      t('Check','確認する','核對') + '</button></form>'
+  } else content += choices(q.options.map(o => o.text))
+  return content + btn('show',hint()) + (listening ? btn('skip',t('Skip audio','聞き取りを飛ばす','略過聽力')) : '')
+}
+
+function practiceBack() {
+  if (practiceOrigin?.screen === 'reading') {
+    return btn('return', '← ' + t('Back to story','読み物に戻る','返回故事'))
+  }
+  return btn('return', '← ' + title(practiceOrigin?.track ?? track))
+}
+
+function lesson() {
+  const cap = step === 4 ? t('One more try','もう一度','再試一次') :
+    step === 0 ? t('Worked example','例文','例句') : step + ' / 3'
+  const top = '<div class="row">' + practiceBack() + '<small>' + cap + '</small></div>'
+  if (step === 0) return top + section('<span class="label">' + esc(item.level === 'Conversational' ?
+    title('talk') : item.level) + '</span><h1 lang="ja">' + rich([{t:item.term,r:item.reading}]) +
+    '</h1><h2>' + esc(term(item).meaning) + '</h2>' + (item.audioTermDisabled ? '' : audio()) +
+    '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) +
+    primary('advance', t('Try three checks','３問に挑戦','練習三題')))
+  if (step <= 4) return top + section(exercise())
+  if (step === 5) return practiceBack() + section('<span class="label">' + t('Self-check','自己確認','自我檢查') +
+    '</span><h2>' + t('Say a new sentence using this idea.', 'この意味で、新しい文を言ってみましょう。','用這個意思說一句新句子。') +
+    '</h2><p>' + esc(term(item).meaning) + '</p>' +
+    (result === null ? primary('show',t('Compare with an example','例文と比べる','對照例句')) :
+      example(5) + audio(5) + notes() + primary('advance',t('Finish','終了','完成'))))
+  const rows = sets[track]
+  const following = rows[(rows.indexOf(item) + 1) % rows.length]
+  const linked = deck.stories.find(s => s.concepts.includes(item.id))
+  return '<div class="hero-panel"><small>' + title(track) + '</small><h1>' +
+    t('Practice complete','練習終了','練習完成') + '</h1><p lang="ja">' + esc(item.term) +
+    '</p>' + btn('open', t('Next','次','下一個') + '　' + esc(following.term),following.id,'btn btn-primary') +
+    '</div>' + (linked ? btn('story',stories() + ' · ' + esc(linked.title),linked.id) : '') +
+    practiceBack()
+}
+
+function reading() {
+  const local = deck.locales[locale]?.stories[story.id]
+  const { body, continuation } = furigana.stories[story.id]
+  const sentence = n => line(rich(body[n]))
+  const q = story.questions[step]
+  let content = '<h2 lang="ja">' + esc(story.title) + '</h2>'
+  if (!q) return section(content + '<p>' + t('Reading complete','読了','閱讀完成') + '</p>' +
+    '<h3>' + t('The next scene','続きの場面','接下來的情節') + '</h3>' +
+    story.continuation.map((s,n) => line(rich(continuation[n])) +
+      translation(t(s.en,'',local?.continuationBase?.[n]))).join('') +
+    list(story.concepts.map(id => btn('open',esc(deck.items.find(i => i.id === id).term),id)).join('')) +
+    renderRemixes(story.remixTemplates, local?.remixTemplates, locale, remixSelections, esc) +
+    primary('home',stories()))
+  const zh = local?.questions?.[q.id]
+  const values = zh?.options || q.options.map(o => o[locale])
+  content += story.body.map((s,n) => {
+    const gloss = t(s.en,'',local?.bodyBase?.[n])
+    return sentence(n) + audio(n) + translation(gloss)
+  }).join('')
+  const prompt = '<hr><small>' + (step + 1) + ' / ' + story.questions.length + '</small><h2 id="question">' +
+    esc(zh?.prompt || q.prompt[locale]) + '</h2>'
+  const feedback = () => response(values,q.answer,values[q.answer],sentence(q.evidence) +
+    '<p>' + esc(zh?.explanation || q.explanation[locale]) + '</p>') + primary('advance',next())
+  return section(content + prompt + (result === null ? choices(values, optionOrder(story.id, q)) : feedback()))
+}
+
+let active, engine
+function stop() {
+  active?.stop?.()
+  if (active) active.control.textContent = active.label
+  active = null
+}
+
+async function play(control, index, speed) {
+  const same = active?.control === control
+  stop()
+  if (same) return
+  const ticket = { control, label: control.textContent }
+  active = ticket
+  control.textContent = '…'
+  try {
+    {
+      const text = index === 'term' ? item.audioText || item.reading :
+        (screen === 'reading' ? story.body : item.examples)[index].spoken
+      engine ??= new AudioContext({ sampleRate: 44100 })
+      await engine.resume()
+      const { synthesize } = await import('../runtime/marine.mjs?build=9f90de321497')
+      const pcm = await synthesize(text)
+      if (active !== ticket) return
+      const src = engine.createBufferSource()
+      src.buffer = engine.createBuffer(1,pcm.length,44100)
+      src.buffer.copyToChannel(pcm,0)
+      src.playbackRate.value = speed
+      src.connect(engine.destination)
+      src.onended = () => { if (active === ticket) stop() }
+      src.start()
+      ticket.stop = () => src.stop()
+    }
+    if (active === ticket) control.textContent = '■ ' + t('Stop','停止','停止')
+  } catch {
+    if (active !== ticket) return
+    stop()
+    control.textContent = t('Audio unavailable','音声なし','無法播放')
+  }
+}
+
+function render(scroll = true) {
+  stop()
+  document.documentElement.lang = locale
+  document.querySelector('#today').textContent = t('Today','今日','今天')
+  document.querySelector('#status').textContent = t('Practice · No progress saved · Audio unverified',
+    '練習・記録なし・音声未確認','練習・不儲存進度・語音未確認')
+  main.innerHTML = screen === 'home' ? home() : screen === 'lesson' ? lesson() :
+    screen === 'reading' ? reading() : '<h2>' + title(track) + '</h2><input type="search" id="query" value="' +
+    esc(query) + '" placeholder="' + t('Search','検索','搜尋') + '">' + list(results())
+  if (scroll) {
+    main.focus({ preventScroll:true })
+    if (screen === 'reading' && (step || result !== null) && document.querySelector('#question')) {
+      document.querySelector('#question').scrollIntoView()
+    } else window.scrollTo(0,0)
+  }
+}
+
+function answer(value) {
+  result = value
+  if (screen === 'lesson' && step <= 3) {
+    const q = bank()[step - 1]
+    if (q.typed ? value !== true : !q.options[value]?.correct) repair = true
+  }
+  render()
+}
+
+function returnFromPractice() {
+  const origin = practiceOrigin
+  practiceOrigin = undefined
+  repair = false
+  result = null
+  draft = ''
+  if (!origin) {
+    screen = 'browse'
+    query = ''
+    step = 0
+    return render()
+  }
+
+  screen = origin.screen
+  if (screen === 'reading') {
+    story = origin.story
+    step = origin.step
+  } else {
+    track = origin.track
+    query = origin.query
+    step = 0
+  }
+  render(false)
+  const selected = Array.from(main.querySelectorAll('[data-do="open"]'))
+    .find(button => button.dataset.arg === origin.concept) ?? main
+  selected.focus({ preventScroll: true })
+  window.scrollTo(0, origin.scrollY)
+}
+
+main.onclick = event => {
+  const control = event.target.closest('[data-do]')
+  if (!control) return
+  const { do: action, arg } = control.dataset
+  if (action === 'reset-stories') {
+    storyLevel = main.querySelector('#story-level').value = ''
+    storyQuery = main.querySelector('#story-query').value = ''
+    return updateStoryResults()
+  }
+  if (action === 'return') return returnFromPractice()
+  if (action === 'play' || action === 'slow') return play(control,arg,action === 'play' ? 1 : 0.75)
+  if (action === 'pick') return answer(Number(arg))
+  if (action === 'show') return answer('show')
+  if (action === 'advance' || action === 'skip') {
+    step++
+    if (screen === 'lesson' && step === 4 && !repair) step++
+  } else {
+    if (action === 'open' && screen === 'browse') {
+      practiceOrigin = { screen, track, query, concept: arg, scrollY: window.scrollY }
+    } else if (action === 'open' && screen === 'reading') {
+      practiceOrigin = { screen, story, step, concept: arg, scrollY: window.scrollY }
+    } else if (action !== 'open' || screen !== 'lesson') practiceOrigin = undefined
+    step = 0
+    repair = false
+    if (action === 'open') {
+      item = deck.items.find(i => i.id === arg)
+      if (!sets[track].includes(item) || screen === 'home') track = screen === 'home' ? 'social' :
+        item.level === 'Conversational' ? 'talk' : item.level
+      screen = 'lesson'
+    } else if (action === 'story') {
+      story = deck.stories.find(s => s.id === arg)
+      remixSelections.clear()
+      screen = 'reading'
+    } else if (action === 'browse') {
+      track = arg
+      query = ''
+      screen = 'browse'
+    } else screen = 'home'
+  }
+  result = null
+  draft = ''
+  render()
+}
+main.oninput = event => {
+  if (event.target.id === 'answer') draft = event.target.value
+  if (event.target.id === 'story-query') {
+    storyQuery = event.target.value
+    updateStoryResults()
+  }
+  if (event.target.id === 'query') {
+    query = event.target.value
+    main.querySelector('.list').innerHTML = results()
+  }
+}
+main.onchange = event => {
+  if (event.target.id === 'story-level') {
+    storyLevel = event.target.value
+    updateStoryResults()
+  }
+  if (screen === 'reading' && !story.questions[step] && event.target.dataset?.remix !== undefined) {
+    updateRemix(event.target, story.remixTemplates, remixSelections)
+  }
+}
+main.onsubmit = event => {
+  event.preventDefault()
+  if (!draft.trim()) return
+  answer(bank()[step - 1].accepted.some(a => normalize(a) === normalize(draft)))
+}
+document.querySelector('#home').onclick = () => {
+  if (!sets) return
+  practiceOrigin = undefined
+  screen = 'home'
+  render()
+}
+ruby.onclick = () => {
+  ruby.ariaPressed = String(ruby.ariaPressed !== 'true')
+  if (!sets) return
+  // Only readings change here. Changing the task or language starts with closed help.
+  const open = Array.from(main.querySelectorAll('details'), node => node.open)
+  render(false)
+  main.querySelectorAll('details').forEach((node,i) => { if (open[i]) node.open = true })
+}
+language.onchange = () => {
+  locale = preference(language.value)
+  render(false)
+}
+language.disabled = true
+try {
+  deck = await json('./bank.json?build=9f90de321497')
+  furigana = deck.annotations
+  sets = groups(deck.items)
+  locale = language.value = preference()
+  language.disabled = false
+  render()
+} catch { main.textContent = 'Could not load practice. Reload to try again.' }
