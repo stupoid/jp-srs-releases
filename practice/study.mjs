@@ -1,8 +1,9 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=ce3bc5be3bad'
-import { matchesSearch } from './search.mjs?build=ce3bc5be3bad'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=ce3bc5be3bad'
-import { renderRemixes, updateRemix } from './remix.mjs?build=ce3bc5be3bad'
-import { registerExchanges } from './register.mjs?build=ce3bc5be3bad'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=90f1961c41a2'
+import { matchesSearch } from './search.mjs?build=90f1961c41a2'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=90f1961c41a2'
+import { renderRemixes, updateRemix } from './remix.mjs?build=90f1961c41a2'
+import { registerExchanges } from './register.mjs?build=90f1961c41a2'
+import { createPracticeAudio } from './listen.mjs?build=90f1961c41a2'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -18,7 +19,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=ce3bc5be3bad'
+import { language as preference } from '../runtime/preferences.mjs?build=90f1961c41a2'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -37,9 +38,11 @@ const hint = () => t('Show answer','答えを見る','看答案')
 const next = () => t('Continue','次へ','繼續')
 const rich = tokens => tokens.map(({ t, r }) => !r || ruby.ariaPressed === 'false' ? esc(t) :
   '<ruby>' + esc(t) + '<rt>' + esc(r) + '</rt></ruby>').join('')
-const line = markup => '<div lang="ja" class="jp line">' + markup + '</div>'
+const line = (markup, attrs = '') => '<div lang="ja" class="jp line"' + attrs + '>' + markup + '</div>'
+const listenLabel = speed => '▷ ' + (speed === 1 ? t('Listen','聞く','播放') : '0.75×')
+const passageLabel = () => t('Play passage','本文を聞く','播放本文')
 const audio = (index = 'term') => !voiceEnabled ? '' : '<div class="controls">' +
-  btn('play','▷ ' + t('Listen','聞く','播放'),index) + btn('slow','▷ 0.75×',index) + '</div>'
+  btn('play',listenLabel(1),index) + btn('slow',listenLabel(0.75),index) + '</div>'
 
 function storyResults() {
   return deck.stories.filter(s => matchesStory(s, deck.locales[locale]?.stories[s.id], locale,
@@ -247,9 +250,12 @@ function reading() {
   const showQuestions = t('Show questions','質問を表示','顯示問題')
   content += readingOnly ? btn('questions',showQuestions,'','btn btn-secondary') :
     btn('read-only',t('Just read','読むだけ','只閱讀'),'','btn btn-secondary')
+  if (voiceEnabled) content += '<div class="controls passage-controls">' +
+    btn('play-passage', passageLabel()) +
+    '<span id="passage-status" aria-live="polite" aria-atomic="true"></span></div>'
   content += story.body.map((s,n) => {
     const gloss = t(s.en,'',local?.bodyBase?.[n])
-    return sentence(n) + audio(n) + translation(gloss)
+    return line(rich(body[n]), voiceEnabled ? ' data-passage-sentence' : '') + audio(n) + translation(gloss)
   }).join('')
   if (readingOnly) return section(content + nextScene() + storyVocabulary() +
     primary('questions',showQuestions))
@@ -263,43 +269,64 @@ function reading() {
     storyVocabulary())
 }
 
-let active, engine
+const playAudio = createPracticeAudio(async text => {
+  const { synthesize } = await import('../runtime/marine.mjs?build=90f1961c41a2')
+  return synthesize(text)
+})
+let active
 function stop() {
-  active?.stop?.()
-  if (active) active.control.textContent = active.label
+  if (!active) return
+  const { controller, control, label, status, sentence } = active
   active = null
+  controller.abort()
+  control.textContent = label
+  sentence?.removeAttribute('aria-current')
+  if (status) {
+    status.textContent = ''
+    control.parentElement.classList.remove('passage-playing')
+  }
 }
 
 async function play(control, index, speed) {
   const same = active?.control === control
   stop()
-  if (same) return
-  const ticket = { control, label: control.textContent }
+  if (same || !voiceEnabled) return
+  const passage = control.dataset.do === 'play-passage'
+  const status = passage ? main.querySelector('#passage-status') : null
+  const label = passage ? passageLabel() : listenLabel(speed)
+  const controller = new AbortController()
+  const ticket = { control, label, controller, status }
   active = ticket
-  control.textContent = '…'
+  control.textContent = passage ? t('Stop passage','本文の再生を停止','停止播放本文') :
+    '■ ' + t('Stop','停止','停止')
+  if (status) {
+    status.textContent = t('Preparing audio…','音声を準備中…','正在準備語音…')
+    control.parentElement.classList.add('passage-playing')
+  }
   try {
-    {
-      const text = index === 'term' ? item.audioText || item.reading :
-        (screen === 'reading' ? story.body : item.examples)[index].spoken
-      engine ??= new AudioContext({ sampleRate: 44100 })
-      await engine.resume()
-      const { synthesize } = await import('../runtime/marine.mjs?build=ce3bc5be3bad')
-      const pcm = await synthesize(text)
-      if (active !== ticket) return
-      const src = engine.createBufferSource()
-      src.buffer = engine.createBuffer(1,pcm.length,44100)
-      src.buffer.copyToChannel(pcm,0)
-      src.playbackRate.value = speed
-      src.connect(engine.destination)
-      src.onended = () => { if (active === ticket) stop() }
-      src.start()
-      ticket.stop = () => src.stop()
-    }
-    if (active === ticket) control.textContent = '■ ' + t('Stop','停止','停止')
+    const sentences = passage ? story.body.map(sentence => sentence.spoken) :
+      [index === 'term' ? item.audioText || item.reading :
+        (screen === 'reading' ? story.body : item.examples)[index].spoken]
+    const lines = passage ? main.querySelectorAll('[data-passage-sentence]') : []
+    await playAudio(sentences, {
+      signal: controller.signal,
+      speed,
+      onSentence(n) {
+        if (!status) return
+        ticket.sentence?.removeAttribute('aria-current')
+        ticket.sentence = lines[n]
+        ticket.sentence.setAttribute('aria-current', 'true')
+        const count = (n + 1) + ' / ' + sentences.length
+        status.textContent = t('Playing sentence ' + count, '再生中の文 ' + count, '正在播放第 ' + count + ' 句')
+      }
+    })
+    if (active === ticket) stop()
   } catch {
     if (active !== ticket) return
     stop()
-    control.textContent = t('Audio unavailable','音声なし','無法播放')
+    const message = t('Audio unavailable','音声なし','無法播放')
+    if (status) status.textContent = message
+    else control.textContent = message
   }
 }
 
@@ -385,7 +412,9 @@ main.onclick = event => {
     render(false)
     return document.querySelector('#question').focus()
   }
-  if (action === 'play' || action === 'slow') return play(control,arg,action === 'play' ? 1 : 0.75)
+  if (action === 'play' || action === 'slow' || action === 'play-passage') {
+    return play(control, arg, action === 'slow' ? 0.75 : 1)
+  }
   if (action === 'another-example') {
     if (screen !== 'lesson' || step !== 5 || result === null) return
     stop()
@@ -461,6 +490,7 @@ document.querySelector('#home').onclick = () => {
   screen = 'home'
   render()
 }
+window.onpagehide = stop
 ruby.onclick = () => {
   ruby.ariaPressed = String(ruby.ariaPressed !== 'true')
   if (!sets) return
@@ -475,7 +505,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=ce3bc5be3bad')
+  deck = await json('./bank.json?build=90f1961c41a2')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()

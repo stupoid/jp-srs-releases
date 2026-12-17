@@ -1,4 +1,4 @@
-import { migrate, transition } from './reviews.mjs?build=ce3bc5be3bad'
+import { migrate, transition } from './reviews.mjs?build=90f1961c41a2'
 
 export function openReviews(records, clock = Date.now, factory = globalThis.indexedDB) {
   return new Promise((resolve, reject) => {

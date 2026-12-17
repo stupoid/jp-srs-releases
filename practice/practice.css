@@ -35,6 +35,8 @@ mark, .gap { background:var(--accent-soft); color:var(--accent-dark); border-rad
 .gap { display:inline-block; min-width:2.5em; border-bottom:2px solid var(--accent) }
 .controls { justify-content:flex-start; margin:10px 0 16px }
 .controls button { font-size:14px; padding:8px 14px }
+.passage-playing { position:sticky; top:env(safe-area-inset-top, 0px); z-index:1; background:var(--paper) }
+[data-passage-sentence][aria-current=true] { background:var(--accent-soft); border-inline-start:3px solid var(--accent); padding-inline-start:8px }
 button.next { width:100%; font-size:16px; padding:16px; margin-top:12px }
 input { font-size:18px; border-radius:var(--radius); border:1px solid var(--line); padding:12px; width:100%; background:white }
 .story-filters { display:flex; flex-wrap:wrap; align-items:end; gap:8px }

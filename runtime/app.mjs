@@ -1,11 +1,11 @@
-import { createPlayer } from './playback.mjs?build=ce3bc5be3bad'
-import { libraryView } from './library.mjs?build=ce3bc5be3bad'
-import { copy } from './words.mjs?build=ce3bc5be3bad'
-import { language } from './preferences.mjs?build=ce3bc5be3bad'
-import { plan } from './reviews.mjs?build=ce3bc5be3bad'
-import { openReviews } from './store.mjs?build=ce3bc5be3bad'
-import { questionView, verdict } from './feedback.mjs?build=ce3bc5be3bad'
-import { button } from './presentation.mjs?build=ce3bc5be3bad'
+import { createPlayer } from './playback.mjs?build=90f1961c41a2'
+import { libraryView } from './library.mjs?build=90f1961c41a2'
+import { copy } from './words.mjs?build=90f1961c41a2'
+import { language } from './preferences.mjs?build=90f1961c41a2'
+import { plan } from './reviews.mjs?build=90f1961c41a2'
+import { openReviews } from './store.mjs?build=90f1961c41a2'
+import { questionView, verdict } from './feedback.mjs?build=90f1961c41a2'
+import { button } from './presentation.mjs?build=90f1961c41a2'
 
 const credit = document.querySelector('#voice-credit')
 credit.href = 'https://zenryokukikai.com'
@@ -171,7 +171,7 @@ main.onclick = async event => {
 async function boot() {
   picker.disabled = true
   try {
-    const data = await fetch('./generated/deck.json?build=ce3bc5be3bad')
+    const data = await fetch('./generated/deck.json?build=90f1961c41a2')
     const deck = await data.json()
     if (!data.ok || deck.version !== 1) throw new Error()
     records = deck.packs.flatMap(pack => pack.records)
