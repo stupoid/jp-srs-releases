@@ -1,12 +1,13 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=5d58f2d20d2e'
-import { matchesSearch } from './search.mjs?build=5d58f2d20d2e'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=5d58f2d20d2e'
-import { renderRemixes, updateRemix } from './remix.mjs?build=5d58f2d20d2e'
-import { registerExchanges } from './register.mjs?build=5d58f2d20d2e'
-import { createPracticeAudio } from './listen.mjs?build=5d58f2d20d2e'
-import { storyToneChecks } from './tone.mjs?build=5d58f2d20d2e'
-import { createPracticeNotebook } from './notebook.mjs?build=5d58f2d20d2e'
-import { varietyRetrievalIndex } from './variety.mjs?build=5d58f2d20d2e'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=4b5f6aa41d92'
+import { matchesSearch } from './search.mjs?build=4b5f6aa41d92'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=4b5f6aa41d92'
+import { renderRemixes, updateRemix } from './remix.mjs?build=4b5f6aa41d92'
+import { registerExchanges } from './register.mjs?build=4b5f6aa41d92'
+import { createPracticeAudio } from './listen.mjs?build=4b5f6aa41d92'
+import { storyToneChecks } from './tone.mjs?build=4b5f6aa41d92'
+import { createPracticeNotebook } from './notebook.mjs?build=4b5f6aa41d92'
+import { varietyRetrievalIndex } from './variety.mjs?build=4b5f6aa41d92'
+import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=4b5f6aa41d92'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -25,12 +26,13 @@ let locale = 'en', screen = 'home', step = 0, repair = false, query = '', draft 
 let modelIndex = 5
 let productionExampleSeen = false
 let varietyIndex = -1
+let requestRecipient = 'colleague'
 let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 let concepts, notebook
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=5d58f2d20d2e'
+import { language as preference } from '../runtime/preferences.mjs?build=4b5f6aa41d92'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
@@ -318,7 +320,7 @@ function lesson() {
     '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) + onlineRegister() +
     primary('advance', t('Try three checks','３問に挑戦','練習三題')) +
     (varietyIndex < 0 ? '' : btn('variety-start',t('Recall first','思い出す練習から','先練習回想'),
-      '', 'btn btn-secondary')) + lessonBookmark())
+      '', 'btn btn-secondary')) + lessonBookmark() + renderRequestDialogue(item.id, requestRecipient, t, esc))
   if (step <= 4) return top + section(exercise(bank()[step - 1]))
   if (step === 5) return practiceBack() + section('<span class="label">' + t('Self-check','自己確認','自我檢查') +
     '</span><h2>' + t('Say a new sentence using this idea.', 'この意味で、新しい文を言ってみましょう。','用這個意思說一句新句子。') +
@@ -404,7 +406,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=5d58f2d20d2e')
+  const { synthesize } = await import('../runtime/marine.mjs?build=4b5f6aa41d92')
   return synthesize(text)
 })
 let active
@@ -637,6 +639,7 @@ main.onclick = event => {
     repair = false
     if (action === 'open') {
       productionExampleSeen = false
+      requestRecipient = 'colleague'
       item = concepts.get(arg)
       varietyIndex = varietyRetrievalIndex(item.examples, furigana.examples)
       if (screen === 'home' || !sets[track].includes(item)) track = screen === 'home' && sets.social.includes(item) ? 'social' :
@@ -670,6 +673,17 @@ main.oninput = event => {
   }
 }
 main.onchange = event => {
+  if (event.target.id === 'request-recipient' && screen === 'lesson' && step === 0 &&
+      Object.hasOwn(requestDialogues, item.id)) {
+    const recipient = event.target.value
+    if (recipient !== 'colleague' && recipient !== 'friend') return
+    requestRecipient = recipient
+    const disclosure = main.querySelector('#request-model')
+    disclosure.open = false
+    disclosure.querySelector('.request-model-body').innerHTML =
+      renderRequestModel(requestDialogues[item.id][recipient], t, esc)
+    return
+  }
   if (event.target.id === 'story-level') {
     storyLevel = event.target.value
     updateStoryResults()
@@ -711,7 +725,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=5d58f2d20d2e')
+  deck = await json('./bank.json?build=4b5f6aa41d92')
   furigana = deck.annotations
   sets = groups(deck.items)
   concepts = new Map(deck.items.map(concept => [concept.id, concept]))

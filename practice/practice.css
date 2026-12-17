@@ -75,6 +75,9 @@ details p { color:var(--muted) }
 .online-register dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px }
 .online-register dt { font-weight:600 }
 .online-register dd { margin:0 }
+.request-dialogue { margin-top:20px; padding-top:12px; border-top:1px solid var(--line) }
+.request-dialogue h3 { margin:0 }
+.request-dialogue label { display:block; margin-bottom:4px }
 footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:13px }
 footer a { display:inline-flex; align-items:center; color:inherit }
 #status { font-size:14px; font-weight:600 }
