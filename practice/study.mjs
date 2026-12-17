@@ -1,13 +1,14 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=4b5f6aa41d92'
-import { matchesSearch } from './search.mjs?build=4b5f6aa41d92'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=4b5f6aa41d92'
-import { renderRemixes, updateRemix } from './remix.mjs?build=4b5f6aa41d92'
-import { registerExchanges } from './register.mjs?build=4b5f6aa41d92'
-import { createPracticeAudio } from './listen.mjs?build=4b5f6aa41d92'
-import { storyToneChecks } from './tone.mjs?build=4b5f6aa41d92'
-import { createPracticeNotebook } from './notebook.mjs?build=4b5f6aa41d92'
-import { varietyRetrievalIndex } from './variety.mjs?build=4b5f6aa41d92'
-import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=4b5f6aa41d92'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=d2ab35eb43b7'
+import { matchesSearch } from './search.mjs?build=d2ab35eb43b7'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=d2ab35eb43b7'
+import { renderRemixes, updateRemix } from './remix.mjs?build=d2ab35eb43b7'
+import { registerExchanges } from './register.mjs?build=d2ab35eb43b7'
+import { createPracticeAudio } from './listen.mjs?build=d2ab35eb43b7'
+import { storyToneChecks } from './tone.mjs?build=d2ab35eb43b7'
+import { storySubjectChecks } from './inference.mjs?build=d2ab35eb43b7'
+import { createPracticeNotebook } from './notebook.mjs?build=d2ab35eb43b7'
+import { varietyRetrievalIndex } from './variety.mjs?build=d2ab35eb43b7'
+import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=d2ab35eb43b7'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -32,7 +33,7 @@ let readingOnly = false
 let practiceOrigin
 let concepts, notebook
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=4b5f6aa41d92'
+import { language as preference } from '../runtime/preferences.mjs?build=d2ab35eb43b7'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
@@ -366,6 +367,19 @@ function storyToneCheck() {
     esc(context) + '</div></details></section>'
 }
 
+function storySentenceId(index) {
+  return 'story-source-' + story.id + '-' + index
+}
+
+function storySubjectCheck(check, body) {
+  const { question, reason } = check[locale]
+  return '<details class="story-subject"><summary>' +
+    t('Self-check','自己チェック','自我檢查') + ' · ' + esc(question) + '</summary>' +
+    '<p lang="ja">' + rich(body[check.evidence]) + '</p><p>' + esc(reason) + '</p>' +
+    '<a href="#' + storySentenceId(check.evidence) + '">' +
+    t('Go to source sentence','根拠の文へ','前往線索句') + '</a></details>'
+}
+
 function reading() {
   const local = deck.locales[locale]?.stories[story.id]
   const { body, continuation } = furigana.stories[story.id]
@@ -389,9 +403,14 @@ function reading() {
   if (ruby.ariaPressed === 'false') content += '<p class="sub">' +
     t('Select an underlined word to see its reading.', '下線のある語を選ぶと読みが表示されます。',
       '選取有底線的詞即可查看讀音。') + '</p>'
+  const subjectChecks = storySubjectChecks[story.id]
+  const evidenceLines = Object.values(subjectChecks ?? {}).map(check => check.evidence)
   content += story.body.map((s,n) => {
     const gloss = t(s.en,'',local?.bodyBase?.[n])
-    return line(storyBodyMarkup(body[n], n), voiceEnabled ? ' data-passage-sentence' : '') + audio(n) + translation(gloss)
+    const source = evidenceLines.includes(n) ? ' id="' + storySentenceId(n) + '" tabindex="-1"' : ''
+    const check = subjectChecks?.[n]
+    return line(storyBodyMarkup(body[n], n), source + (voiceEnabled ? ' data-passage-sentence' : '')) +
+      audio(n) + translation(gloss) + (check ? storySubjectCheck(check, body) : '')
   }).join('')
   if (readingOnly) return section(content + nextScene() + storyVocabulary() +
     primary('questions',showQuestions))
@@ -406,7 +425,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=4b5f6aa41d92')
+  const { synthesize } = await import('../runtime/marine.mjs?build=d2ab35eb43b7')
   return synthesize(text)
 })
 let active
@@ -725,7 +744,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=4b5f6aa41d92')
+  deck = await json('./bank.json?build=d2ab35eb43b7')
   furigana = deck.annotations
   sets = groups(deck.items)
   concepts = new Map(deck.items.map(concept => [concept.id, concept]))
