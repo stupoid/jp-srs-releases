@@ -1,9 +1,9 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=5f5e81d08416'
-import { matchesSearch } from './search.mjs?build=5f5e81d08416'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=5f5e81d08416'
-import { renderRemixes, updateRemix } from './remix.mjs?build=5f5e81d08416'
-import { registerExchanges } from './register.mjs?build=5f5e81d08416'
-import { createPracticeAudio } from './listen.mjs?build=5f5e81d08416'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=eb03113f43af'
+import { matchesSearch } from './search.mjs?build=eb03113f43af'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=eb03113f43af'
+import { renderRemixes, updateRemix } from './remix.mjs?build=eb03113f43af'
+import { registerExchanges } from './register.mjs?build=eb03113f43af'
+import { createPracticeAudio } from './listen.mjs?build=eb03113f43af'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -19,7 +19,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=5f5e81d08416'
+import { language as preference } from '../runtime/preferences.mjs?build=eb03113f43af'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -280,7 +280,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=5f5e81d08416')
+  const { synthesize } = await import('../runtime/marine.mjs?build=eb03113f43af')
   return synthesize(text)
 })
 let active
@@ -515,7 +515,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=5f5e81d08416')
+  deck = await json('./bank.json?build=eb03113f43af')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()

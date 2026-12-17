@@ -4,8 +4,7 @@ export function escapeText(value) {
 }
 
 export function listen(record, w) {
-  return button('play', '▷  ' + w.play, 'listen', record.id) +
-    '<small class="muted">' + w.pending + '</small>'
+  return button('play', '▷  ' + w.play, 'listen', record.id)
 }
 
 export function target(record, w) {

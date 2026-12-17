@@ -1,4 +1,4 @@
-import { synthesize } from './marine.mjs?build=5f5e81d08416'
+import { synthesize } from './marine.mjs?build=eb03113f43af'
 
 export class ClipCache {
   #entries = new Map()
@@ -35,30 +35,50 @@ export class ClipCache {
 
 export function createPlayer() {
   const cache = new ClipCache()
-  let context, source, epoch = 0
+  let context, source, clip, lastTerm, epoch = 0
   function stop() {
     epoch++
+    if (clip) {
+      clip.onended = null
+      clip.pause()
+      clip = undefined
+    }
     source?.stop()
     source = undefined
   }
   async function play(record, onEnd) {
     stop()
     const ticket = epoch
+    const { audio } = record
+    if (audio.mode === 'term') {
+      // Keep the last loaded term available for replay, including offline.
+      const replay = lastTerm?.key === audio.key
+      const element = replay ? lastTerm.element : new Audio('./generated/audio/' + audio.key + '.wav')
+      if (replay) element.currentTime = 0
+      clip = element
+      element.onended = () => {
+        if (ticket !== epoch || !element.ended) return
+        element.onended = null
+        clip = undefined
+        onEnd()
+      }
+      try {
+        await element.play()
+        if (ticket === epoch) lastTerm = { key: audio.key, element }
+      } catch (error) {
+        if (ticket !== epoch) return
+        if (replay) lastTerm = undefined
+        stop()
+        throw error
+      }
+      return
+    }
     context ??= new AudioContext({ sampleRate: 44100 })
     await context.resume()
-    const { audio } = record
-    const term = audio.mode === 'term'
-    const key = term ? 'term/' + audio.key : 'marine/' + audio.text
+    const key = 'marine/' + audio.text
     let samples = cache.get(key)
     if (!samples) {
-      if (term) {
-        const response = await fetch('./generated/audio/' + audio.key + '.wav')
-        if (!response.ok) throw new Error('Missing audio')
-        const decoded = await context.decodeAudioData(await response.arrayBuffer())
-        samples = decoded.getChannelData(0)
-      } else {
-        samples = await synthesize(audio.text)
-      }
+      samples = await synthesize(audio.text)
       cache.put(key, samples)
     }
     if (ticket !== epoch) return

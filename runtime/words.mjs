@@ -1,6 +1,5 @@
 const words = {
   play: ['Play audio', '音声を聞く', '播放語音'],
-  pending: ['Audio awaiting review', '音声は確認中です', '語音待確認'],
   preparing: ['Preparing…', '準備中…', '準備中…'],
   stop: ['Stop audio', '停止する', '停止播放'],
   failed: ['Audio unavailable · retry', '音声を再生できません・再試行', '無法播放語音，請再試一次'],
