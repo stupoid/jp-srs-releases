@@ -46,7 +46,7 @@ mark, .gap { background:var(--accent-soft); color:var(--accent-dark); border-rad
 [data-passage-sentence][aria-current=true] { background:var(--accent-soft); border-inline-start:3px solid var(--accent); padding-inline-start:8px }
 button.next { width:100%; font-size:16px; padding:16px; margin-top:12px }
 input { font-size:18px; border-radius:var(--radius); border:1px solid var(--line); padding:12px; width:100%; background:white }
-#production-answer { box-sizing:border-box }
+#production-answer, #variety-answer { box-sizing:border-box }
 .story-filters { display:flex; flex-wrap:wrap; align-items:end; gap:8px }
 .story-filters label { display:grid; min-width:0; gap:4px }
 .story-search { flex:1 1 220px }

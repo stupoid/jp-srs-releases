@@ -1,11 +1,12 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=bd5692cece52'
-import { matchesSearch } from './search.mjs?build=bd5692cece52'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=bd5692cece52'
-import { renderRemixes, updateRemix } from './remix.mjs?build=bd5692cece52'
-import { registerExchanges } from './register.mjs?build=bd5692cece52'
-import { createPracticeAudio } from './listen.mjs?build=bd5692cece52'
-import { storyToneChecks } from './tone.mjs?build=bd5692cece52'
-import { createPracticeNotebook } from './notebook.mjs?build=bd5692cece52'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=5d58f2d20d2e'
+import { matchesSearch } from './search.mjs?build=5d58f2d20d2e'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=5d58f2d20d2e'
+import { renderRemixes, updateRemix } from './remix.mjs?build=5d58f2d20d2e'
+import { registerExchanges } from './register.mjs?build=5d58f2d20d2e'
+import { createPracticeAudio } from './listen.mjs?build=5d58f2d20d2e'
+import { storyToneChecks } from './tone.mjs?build=5d58f2d20d2e'
+import { createPracticeNotebook } from './notebook.mjs?build=5d58f2d20d2e'
+import { varietyRetrievalIndex } from './variety.mjs?build=5d58f2d20d2e'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -16,17 +17,20 @@ const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt
 const json = async url => (await fetch(url)).json()
 const completionStep = 6
 const productionStep = 7
+const varietyRetrievalStep = 8
+const varietyChoiceStep = 9
 const productionExampleIndex = 6 // ex07
 let deck, furigana, sets, item, story, result, track = 'social'
 let locale = 'en', screen = 'home', step = 0, repair = false, query = '', draft = ''
 let modelIndex = 5
 let productionExampleSeen = false
+let varietyIndex = -1
 let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 let concepts, notebook
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=bd5692cece52'
+import { language as preference } from '../runtime/preferences.mjs?build=5d58f2d20d2e'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
@@ -209,8 +213,7 @@ function choiceRepair(selected, keyed, explanation) {
     example(0) + audio(0) + '</details>'
 }
 
-function exercise() {
-  const q = bank()[step - 1]
+function exercise(q, continueAction = 'advance') {
   const e = q.exampleIndex
   const cloze = q.type === 'listening_cloze_type'
   const textOnly = cloze && !voiceEnabled
@@ -224,7 +227,7 @@ function exercise() {
     const feedback = selected && !selected.correct && q.options[correct] ?
       choiceRepair(selected,q.options[correct],explanation) :
       response(options,correct,options?.[correct] || q.answer.primary,explanation)
-    return content + feedback + primary('advance',next())
+    return content + feedback + primary(continueAction,next())
   }
   const prompt = textOnly ? t('Type the missing expression or its reading.',
     '空欄に入る表現かその読みを入力してください。','請輸入空格中的詞語或讀音。') : q.prompt
@@ -281,7 +284,31 @@ function productionChallenge() {
     btn('reveal-challenge',hint()) + btn('finish-challenge',t('Skip challenge','チャレンジをスキップ','略過挑戰')))
 }
 
+function varietyRetrieval() {
+  const heading = '<h2>' + t('Recall the expression','表現を思い出す','回想詞語') + '</h2>'
+  if (result !== null) {
+    const label = result === 'show' ? t('Model answer','解答例','參考答案') :
+      result ? t('Matches the model','解答例と一致しています','與參考答案相符') :
+      t('Compare with the model','解答例と比べましょう','和參考答案比一比')
+    return heading + '<div role="status"><p>' + label + '</p>' + exampleLine(varietyIndex) +
+      '</div>' + primary('variety-continue',next()) + audio(varietyIndex) + translation(exampleGloss(varietyIndex))
+  }
+  const gap = '<span class="gap" role="img" aria-label="空欄">　</span>'
+  return heading + '<label for="variety-answer">' +
+    t('Type the missing expression or its reading.', '空欄に入る表現かその読みを入力してください。',
+      '請輸入空格中的詞語或讀音。') + '</label>' + exampleLine(varietyIndex, 'blank', gap) +
+    '<form><input lang="ja" id="variety-answer" autocomplete="off" value="' + esc(draft) +
+    '"><button class="btn btn-primary next">' + t('Check','確認する','核對') + '</button></form>' +
+    btn('show',hint())
+}
+
 function lesson() {
+  if (step === varietyRetrievalStep || step === varietyChoiceStep) {
+    const retrieval = step === varietyRetrievalStep
+    return '<div class="row">' + btn('variety-back', '← ' +
+      t('Worked example','例文','例句')) + '<small>' + (retrieval ? '1 / 2' : '2 / 2') +
+      '</small></div>' + section(retrieval ? varietyRetrieval() : exercise(bank()[0], 'variety-continue'))
+  }
   const cap = step === 4 ? t('One more try','もう一度','再試一次') :
     step === 0 ? t('Worked example','例文','例句') : step + ' / 3'
   const top = '<div class="row">' + practiceBack() + '<small>' + cap + '</small></div>'
@@ -289,8 +316,10 @@ function lesson() {
     title('talk') : item.level) + '</span><h1 lang="ja">' + rich([{t:item.term,r:item.reading}]) +
     '</h1><h2>' + esc(term(item).meaning) + '</h2>' + (item.audioTermDisabled ? '' : audio()) +
     '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) + onlineRegister() +
-    primary('advance', t('Try three checks','３問に挑戦','練習三題')) + lessonBookmark())
-  if (step <= 4) return top + section(exercise())
+    primary('advance', t('Try three checks','３問に挑戦','練習三題')) +
+    (varietyIndex < 0 ? '' : btn('variety-start',t('Recall first','思い出す練習から','先練習回想'),
+      '', 'btn btn-secondary')) + lessonBookmark())
+  if (step <= 4) return top + section(exercise(bank()[step - 1]))
   if (step === 5) return practiceBack() + section('<span class="label">' + t('Self-check','自己確認','自我檢查') +
     '</span><h2>' + t('Say a new sentence using this idea.', 'この意味で、新しい文を言ってみましょう。','用這個意思說一句新句子。') +
     '</h2><p>' + esc(term(item).meaning) + '</p>' +
@@ -375,7 +404,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=bd5692cece52')
+  const { synthesize } = await import('../runtime/marine.mjs?build=5d58f2d20d2e')
   return synthesize(text)
 })
 let active
@@ -577,6 +606,18 @@ main.onclick = event => {
     result = null
     return render()
   }
+  if (action.startsWith('variety-')) {
+    if (screen !== 'lesson') return
+    const inVariety = step === varietyRetrievalStep || step === varietyChoiceStep
+    if (action === 'variety-start' && step === 0 && varietyIndex >= 0) step = varietyRetrievalStep
+    else if (action === 'variety-back' && inVariety) step = 0
+    else if (action === 'variety-continue' && inVariety && result !== null) {
+      step = step === varietyRetrievalStep ? varietyChoiceStep : completionStep
+    } else return
+    result = null
+    draft = ''
+    return render()
+  }
   if (action === 'pick') return answer(Number(arg))
   if (action === 'show') return answer('show')
   if (action === 'advance' || action === 'skip') {
@@ -597,6 +638,7 @@ main.onclick = event => {
     if (action === 'open') {
       productionExampleSeen = false
       item = concepts.get(arg)
+      varietyIndex = varietyRetrievalIndex(item.examples, furigana.examples)
       if (screen === 'home' || !sets[track].includes(item)) track = screen === 'home' && sets.social.includes(item) ? 'social' :
         item.level === 'Conversational' ? 'talk' : item.level
       screen = 'lesson'
@@ -617,7 +659,7 @@ main.onclick = event => {
   render()
 }
 main.oninput = event => {
-  if (event.target.id === 'answer' || event.target.id === 'production-answer') draft = event.target.value
+  if (['answer', 'production-answer', 'variety-answer'].includes(event.target.id)) draft = event.target.value
   if (event.target.id === 'story-query') {
     storyQuery = event.target.value
     updateStoryResults()
@@ -639,9 +681,9 @@ main.onchange = event => {
 main.onsubmit = event => {
   event.preventDefault()
   if (!draft.trim()) return
-  if (screen === 'lesson' && step === productionStep) {
+  if (screen === 'lesson' && (step === productionStep || step === varietyRetrievalStep)) {
     if (result !== null) return
-    const { target, targetReading } = item.examples[productionExampleIndex]
+    const { target, targetReading } = item.examples[step === productionStep ? productionExampleIndex : varietyIndex]
     const matchesModel = [target, targetReading].some(form => form && normalize(form) === normalize(draft))
     draft = ''
     return answer(matchesModel)
@@ -669,7 +711,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=bd5692cece52')
+  deck = await json('./bank.json?build=5d58f2d20d2e')
   furigana = deck.annotations
   sets = groups(deck.items)
   concepts = new Map(deck.items.map(concept => [concept.id, concept]))
