@@ -1,14 +1,14 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=d2ab35eb43b7'
-import { matchesSearch } from './search.mjs?build=d2ab35eb43b7'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=d2ab35eb43b7'
-import { renderRemixes, updateRemix } from './remix.mjs?build=d2ab35eb43b7'
-import { registerExchanges } from './register.mjs?build=d2ab35eb43b7'
-import { createPracticeAudio } from './listen.mjs?build=d2ab35eb43b7'
-import { storyToneChecks } from './tone.mjs?build=d2ab35eb43b7'
-import { storySubjectChecks } from './inference.mjs?build=d2ab35eb43b7'
-import { createPracticeNotebook } from './notebook.mjs?build=d2ab35eb43b7'
-import { varietyRetrievalIndex } from './variety.mjs?build=d2ab35eb43b7'
-import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=d2ab35eb43b7'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=7877b495f39b'
+import { matchesSearch } from './search.mjs?build=7877b495f39b'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=7877b495f39b'
+import { renderRemixes, updateRemix } from './remix.mjs?build=7877b495f39b'
+import { registerExchanges } from './register.mjs?build=7877b495f39b'
+import { createPracticeAudio } from './listen.mjs?build=7877b495f39b'
+import { storyToneChecks } from './tone.mjs?build=7877b495f39b'
+import { storySubjectChecks } from './inference.mjs?build=7877b495f39b'
+import { createPracticeNotebook } from './notebook.mjs?build=7877b495f39b'
+import { varietyRetrievalIndex } from './variety.mjs?build=7877b495f39b'
+import { renderRequestDialogue, renderRequestModel, requestDialogues } from './dialogue.mjs?build=7877b495f39b'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -32,8 +32,10 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 let concepts, notebook
+let listeningFailed = false
+const missedConcepts = new Set()
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=d2ab35eb43b7'
+import { language as preference } from '../runtime/preferences.mjs?build=7877b495f39b'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
@@ -149,7 +151,7 @@ function home() {
     keys().map(key => btn('browse','<strong>' + title(key) + '</strong><span>' + sets[key].length +
       t(' concepts',' 項目',' 個項目') + '　↗</span>',key)).join('') +
     '</div><section id="practice-notebook" aria-labelledby="saved-concepts">' + savedConcepts() +
-    '</section>' + storyShelf()
+    '</section>' + reviewList() + storyShelf()
 }
 
 const saveLabel = () => t('Save for later','あとで練習するために保存','儲存以便稍後練習')
@@ -176,6 +178,15 @@ function lessonBookmark() {
   const saved = notebook.ids().includes(item.id)
   return btn(saved ? 'remove-concept' : 'save-concept', saved ? removeLabel() : saveLabel(), item.id,
     'btn btn-secondary') + '<div id="notebook-status" role="status"></div>'
+}
+
+const reviewLabel = () => t('Retry missed concepts','間違えた項目をもう一度練習','重練答錯的項目')
+
+function reviewList() {
+  if (!missedConcepts.size) return ''
+  return '<details id="practice-review"><summary>' + reviewLabel() + '</summary>' +
+    list([...missedConcepts].map(id => btn('open', conceptLabel(concepts.get(id)), id)).join('')) +
+    btn('clear-review', t('Clear retry list','やり直しリストを消去','清除重練清單')) + '</details>'
 }
 
 function results() {
@@ -245,6 +256,9 @@ function exercise(q, continueAction = 'advance') {
 }
 
 function practiceBack() {
+  if (practiceOrigin?.review) {
+    return btn('return', '← ' + t('Back to retry list','やり直しリストに戻る','返回重練清單'))
+  }
   if (practiceOrigin?.screen === 'home') {
     return btn('return', '← ' + t('Back to saved concepts','保存済みの項目に戻る','返回已儲存項目'))
   }
@@ -341,6 +355,7 @@ function lesson() {
     '</div>' + (productionExampleSeen ? '' : btn('start-challenge',
       t('Try a Japanese challenge','日本語チャレンジに挑戦','試試日語挑戰'),'','btn btn-secondary')) +
     (linked ? btn('story',stories() + ' · ' + esc(linked.title),linked.id) : '') +
+    (missedConcepts.size ? btn('review-misses', reviewLabel()) : '') +
     practiceBack()
 }
 
@@ -425,7 +440,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=d2ab35eb43b7')
+  const { synthesize } = await import('../runtime/marine.mjs?build=7877b495f39b')
   return synthesize(text)
 })
 let active
@@ -451,6 +466,8 @@ async function play(control, index, speed) {
   const label = passage ? passageLabel() : listenLabel(speed)
   const controller = new AbortController()
   const ticket = { control, label, controller, status }
+  const listeningCheck = screen === 'lesson' && step === 3 && result === null &&
+    Number(index) === bank()[step - 1].exampleIndex
   active = ticket
   control.textContent = passage ? t('Stop passage','本文の再生を停止','停止播放本文') :
     '■ ' + t('Stop','停止','停止')
@@ -467,6 +484,7 @@ async function play(control, index, speed) {
       signal: controller.signal,
       speed,
       onSentence(n) {
+        if (listeningCheck) listeningFailed = false
         if (!status) return
         ticket.sentence?.removeAttribute('aria-current')
         ticket.sentence = lines[n]
@@ -478,6 +496,7 @@ async function play(control, index, speed) {
     if (active === ticket) stop()
   } catch {
     if (active !== ticket) return
+    if (listeningCheck) listeningFailed = true
     stop()
     const message = t('Audio unavailable','音声なし','無法播放')
     if (status) status.textContent = message
@@ -505,9 +524,11 @@ function render(scroll = true) {
 
 function answer(value) {
   result = value
-  if (screen === 'lesson' && step <= 3) {
-    const q = bank()[step - 1]
-    if (q.typed ? value !== true : !q.options[value]?.correct) repair = true
+  if (screen === 'lesson' && ((step >= 1 && step <= 4) || step === varietyChoiceStep)) {
+    const q = bank()[step === varietyChoiceStep ? 0 : step - 1]
+    const missed = q.typed ? value === false : q.options[value]?.correct === false
+    if (step <= 3 && (q.typed ? value !== true : !q.options[value]?.correct)) repair = true
+    if (missed && !(step === 3 && listeningFailed)) missedConcepts.add(item.id)
   }
   render()
 }
@@ -542,10 +563,14 @@ function returnFromPractice() {
   }
   render(false)
   if (origin.openDetails) restoreOpenDetails(origin.openDetails)
-  const originRegion = screen === 'home' ? main.querySelector('#practice-notebook') : main
+  const originRegion = screen !== 'home' ? main :
+    main.querySelector(origin.review ? '#practice-review' : '#practice-notebook')
+  if (origin.review) originRegion.open = true
   const selected = Array.from(originRegion.querySelectorAll('[data-do="open"]'))
     .find(button => button.dataset.arg === origin.concept)
-  if (!selected && screen === 'home') return originRegion.querySelector('#saved-concepts').focus()
+  if (!selected && screen === 'home') {
+    return originRegion.querySelector(origin.review ? 'summary' : '#saved-concepts').focus()
+  }
   const focusTarget = selected ?? main
   focusTarget.focus({ preventScroll: true })
   window.scrollTo(0, origin.scrollY)
@@ -577,6 +602,18 @@ main.onclick = event => {
   const control = event.target.closest('[data-do]')
   if (!control) return
   const { do: action, arg } = control.dataset
+  if (action === 'review-misses') {
+    practiceOrigin = undefined
+    screen = 'home'
+    render(false)
+    const review = main.querySelector('#practice-review')
+    review.open = true
+    return review.querySelector('summary').focus()
+  }
+  if (action === 'clear-review') {
+    missedConcepts.clear()
+    return render()
+  }
   if (action === 'save-concept' || action === 'remove-concept' || action === 'clear-concepts') {
     return updateNotebook(control, action, arg)
   }
@@ -641,14 +678,16 @@ main.onclick = event => {
   }
   if (action === 'pick') return answer(Number(arg))
   if (action === 'show') return answer('show')
+  listeningFailed = false
   if (action === 'advance' || action === 'skip') {
     step++
     if (screen === 'lesson' && step === 4 && !repair) step++
   } else {
     const fromSaved = action === 'open' && screen === 'home' && control.closest?.('#practice-notebook')
+    const fromReview = action === 'open' && screen === 'home' && !fromSaved && control.closest?.('#practice-review')
     if (action === 'open' && !concepts.has(arg)) return
-    if (fromSaved || (action === 'open' && screen === 'browse')) {
-      practiceOrigin = { screen, track, query, concept: arg, scrollY: window.scrollY }
+    if (fromSaved || fromReview || (action === 'open' && screen === 'browse')) {
+      practiceOrigin = { screen, track, query, review: Boolean(fromReview), concept: arg, scrollY: window.scrollY }
     } else if (action === 'open' && screen === 'reading') {
       const reader = control.closest?.('.sheet')
       const openDetails = reader && Array.from(reader.querySelectorAll('details'), node => node.open)
@@ -744,7 +783,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=d2ab35eb43b7')
+  deck = await json('./bank.json?build=7877b495f39b')
   furigana = deck.annotations
   sets = groups(deck.items)
   concepts = new Map(deck.items.map(concept => [concept.id, concept]))
