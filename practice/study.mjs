@@ -1,10 +1,11 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=98e69779970f'
-import { matchesSearch } from './search.mjs?build=98e69779970f'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=98e69779970f'
-import { renderRemixes, updateRemix } from './remix.mjs?build=98e69779970f'
-import { registerExchanges } from './register.mjs?build=98e69779970f'
-import { createPracticeAudio } from './listen.mjs?build=98e69779970f'
-import { storyToneChecks } from './tone.mjs?build=98e69779970f'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=bd5692cece52'
+import { matchesSearch } from './search.mjs?build=bd5692cece52'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=bd5692cece52'
+import { renderRemixes, updateRemix } from './remix.mjs?build=bd5692cece52'
+import { registerExchanges } from './register.mjs?build=bd5692cece52'
+import { createPracticeAudio } from './listen.mjs?build=bd5692cece52'
+import { storyToneChecks } from './tone.mjs?build=bd5692cece52'
+import { createPracticeNotebook } from './notebook.mjs?build=bd5692cece52'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -23,11 +24,13 @@ let productionExampleSeen = false
 let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
+let concepts, notebook
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=98e69779970f'
+import { language as preference } from '../runtime/preferences.mjs?build=bd5692cece52'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
-const btn = (action, label, arg = '', style = '') =>
-  '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
+const btn = (action, label, arg = '', style = '', accessibleLabel = '') =>
+  '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '"' +
+  (accessibleLabel ? ' aria-label="' + esc(accessibleLabel) + '"' : '') + '>' + label + '</button>'
 const primary = (action, label) => btn(action, label, '', 'btn btn-primary next')
 const more = ([label, text]) => '<details><summary>' + esc(label) + '</summary><p>' + esc(text) + '</p></details>'
 const translation = gloss => gloss ? more([t('Translation','翻訳','翻譯'),gloss]) : ''
@@ -138,13 +141,39 @@ function home() {
     '</div><h2>' + t('Choose a collection','テーマを選ぶ','選擇主題') + '</h2><div class="shelf">' +
     keys().map(key => btn('browse','<strong>' + title(key) + '</strong><span>' + sets[key].length +
       t(' concepts',' 項目',' 個項目') + '　↗</span>',key)).join('') +
-    '</div>' + storyShelf()
+    '</div><section id="practice-notebook" aria-labelledby="saved-concepts">' + savedConcepts() +
+    '</section>' + storyShelf()
+}
+
+const saveLabel = () => t('Save for later','あとで練習するために保存','儲存以便稍後練習')
+const removeLabel = () => t('Remove from saved','保存済みから削除','從已儲存項目移除')
+const bookmarkError = () => t('Could not update saved concepts on this device.',
+  'この端末の保存済み項目を更新できませんでした。','無法更新此裝置上的已儲存項目。')
+const conceptLabel = i => '<strong lang="ja">' + esc(i.term) + '</strong><span>' +
+  esc(i.reading + ' · ' + term(i).meaning) + '</span>'
+
+function savedConcepts() {
+  const ids = notebook.ids()
+  const heading = '<h2 id="saved-concepts" tabindex="-1">' +
+    t('Saved concepts','保存済みの項目','已儲存的項目') + '</h2><div id="notebook-status" role="status"></div>'
+  if (!ids.length) return heading + '<p>' + t('No saved concepts on this device.',
+    'この端末に保存済みの項目はありません。','此裝置上沒有已儲存的項目。') + '</p>'
+  return heading + list(ids.map(id => {
+    const concept = concepts.get(id)
+    return '<div class="notebook-row">' + btn('open', conceptLabel(concept), id) +
+      btn('remove-concept', removeLabel(), id, '', removeLabel() + ' · ' + concept.term) + '</div>'
+  }).join('')) + btn('clear-concepts', t('Clear all saved concepts','保存済みの項目をすべて削除','清除所有已儲存項目'))
+}
+
+function lessonBookmark() {
+  const saved = notebook.ids().includes(item.id)
+  return btn(saved ? 'remove-concept' : 'save-concept', saved ? removeLabel() : saveLabel(), item.id,
+    'btn btn-secondary') + '<div id="notebook-status" role="status"></div>'
 }
 
 function results() {
   const found = sets[track].filter(i => matchesSearch([i.term,i.reading,term(i).meaning,i.meaning], query))
-  return found.map(i => btn('open','<strong lang="ja">' + esc(i.term) + '</strong><span>' +
-    esc(i.reading + ' · ' + term(i).meaning) + '</span>',i.id)).join('') ||
+  return found.map(i => btn('open',conceptLabel(i),i.id)).join('') ||
     t('No matches','見つかりません','找不到符合的項目')
 }
 
@@ -210,6 +239,9 @@ function exercise() {
 }
 
 function practiceBack() {
+  if (practiceOrigin?.screen === 'home') {
+    return btn('return', '← ' + t('Back to saved concepts','保存済みの項目に戻る','返回已儲存項目'))
+  }
   if (practiceOrigin?.screen === 'reading') {
     return btn('return', '← ' + t('Back to story','読み物に戻る','返回故事'))
   }
@@ -257,7 +289,7 @@ function lesson() {
     title('talk') : item.level) + '</span><h1 lang="ja">' + rich([{t:item.term,r:item.reading}]) +
     '</h1><h2>' + esc(term(item).meaning) + '</h2>' + (item.audioTermDisabled ? '' : audio()) +
     '<p>' + esc(term(item).note) + '</p><hr>' + example(0) + audio(0) + onlineRegister() +
-    primary('advance', t('Try three checks','３問に挑戦','練習三題')))
+    primary('advance', t('Try three checks','３問に挑戦','練習三題')) + lessonBookmark())
   if (step <= 4) return top + section(exercise())
   if (step === 5) return practiceBack() + section('<span class="label">' + t('Self-check','自己確認','自我檢查') +
     '</span><h2>' + t('Say a new sentence using this idea.', 'この意味で、新しい文を言ってみましょう。','用這個意思說一句新句子。') +
@@ -343,7 +375,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=98e69779970f')
+  const { synthesize } = await import('../runtime/marine.mjs?build=bd5692cece52')
   return synthesize(text)
 })
 let active
@@ -460,16 +492,44 @@ function returnFromPractice() {
   }
   render(false)
   if (origin.openDetails) restoreOpenDetails(origin.openDetails)
-  const selected = Array.from(main.querySelectorAll('[data-do="open"]'))
-    .find(button => button.dataset.arg === origin.concept) ?? main
-  selected.focus({ preventScroll: true })
+  const originRegion = screen === 'home' ? main.querySelector('#practice-notebook') : main
+  const selected = Array.from(originRegion.querySelectorAll('[data-do="open"]'))
+    .find(button => button.dataset.arg === origin.concept)
+  if (!selected && screen === 'home') return originRegion.querySelector('#saved-concepts').focus()
+  const focusTarget = selected ?? main
+  focusTarget.focus({ preventScroll: true })
   window.scrollTo(0, origin.scrollY)
+}
+
+function updateNotebook(control, action, id) {
+  const clear = action === 'clear-concepts'
+  if (clear && !window.confirm(t('Clear all saved concepts on this device?',
+    'この端末の保存済み項目をすべて削除しますか？','要清除此裝置上的所有已儲存項目嗎？'))) return
+  const save = action === 'save-concept'
+  const status = main.querySelector('#notebook-status')
+  if (!(clear ? notebook.clear() : notebook.set(id, save))) {
+    status.textContent = bookmarkError()
+    return
+  }
+  if (screen === 'home') {
+    const shelf = main.querySelector('#practice-notebook')
+    shelf.innerHTML = savedConcepts()
+    shelf.querySelector('#saved-concepts').focus()
+  } else {
+    control.dataset.do = save ? 'remove-concept' : 'save-concept'
+    control.textContent = save ? removeLabel() : saveLabel()
+    status.textContent = save ? t('Saved on this device.','この端末に保存しました。','已儲存到此裝置。') :
+      t('Removed from saved concepts.','保存済みの項目から削除しました。','已從儲存項目移除。')
+  }
 }
 
 main.onclick = event => {
   const control = event.target.closest('[data-do]')
   if (!control) return
   const { do: action, arg } = control.dataset
+  if (action === 'save-concept' || action === 'remove-concept' || action === 'clear-concepts') {
+    return updateNotebook(control, action, arg)
+  }
   if (action === 'story-reading') {
     const opened = main.querySelector('.story-reading[aria-expanded="true"]')
     if (opened) setStoryReading(opened, false)
@@ -523,7 +583,9 @@ main.onclick = event => {
     step++
     if (screen === 'lesson' && step === 4 && !repair) step++
   } else {
-    if (action === 'open' && screen === 'browse') {
+    const fromSaved = action === 'open' && screen === 'home' && control.closest?.('#practice-notebook')
+    if (action === 'open' && !concepts.has(arg)) return
+    if (fromSaved || (action === 'open' && screen === 'browse')) {
       practiceOrigin = { screen, track, query, concept: arg, scrollY: window.scrollY }
     } else if (action === 'open' && screen === 'reading') {
       const reader = control.closest?.('.sheet')
@@ -534,8 +596,8 @@ main.onclick = event => {
     repair = false
     if (action === 'open') {
       productionExampleSeen = false
-      item = deck.items.find(i => i.id === arg)
-      if (!sets[track].includes(item) || screen === 'home') track = screen === 'home' ? 'social' :
+      item = concepts.get(arg)
+      if (screen === 'home' || !sets[track].includes(item)) track = screen === 'home' && sets.social.includes(item) ? 'social' :
         item.level === 'Conversational' ? 'talk' : item.level
       screen = 'lesson'
     } else if (action === 'story') {
@@ -607,9 +669,11 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=98e69779970f')
+  deck = await json('./bank.json?build=bd5692cece52')
   furigana = deck.annotations
   sets = groups(deck.items)
+  concepts = new Map(deck.items.map(concept => [concept.id, concept]))
+  notebook = createPracticeNotebook(concepts.keys())
   locale = language.value = preference()
   language.disabled = false
   render()
