@@ -1,10 +1,10 @@
-import { groups, normalize, optionOrder } from './sequence.mjs?build=9f9068287b14'
-import { matchesSearch } from './search.mjs?build=9f9068287b14'
-import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=9f9068287b14'
-import { renderRemixes, updateRemix } from './remix.mjs?build=9f9068287b14'
-import { registerExchanges } from './register.mjs?build=9f9068287b14'
-import { createPracticeAudio } from './listen.mjs?build=9f9068287b14'
-import { storyToneChecks } from './tone.mjs?build=9f9068287b14'
+import { groups, normalize, optionOrder } from './sequence.mjs?build=98e69779970f'
+import { matchesSearch } from './search.mjs?build=98e69779970f'
+import { matchesStory, storyLevels, storyTopics } from './story-filter.mjs?build=98e69779970f'
+import { renderRemixes, updateRemix } from './remix.mjs?build=98e69779970f'
+import { registerExchanges } from './register.mjs?build=98e69779970f'
+import { createPracticeAudio } from './listen.mjs?build=98e69779970f'
+import { storyToneChecks } from './tone.mjs?build=98e69779970f'
 
 const main = document.querySelector('main')
 const language = document.querySelector('#language')
@@ -24,7 +24,7 @@ let storyLevel = '', storyQuery = ''
 let readingOnly = false
 let practiceOrigin
 const remixSelections = new Map()
-import { language as preference } from '../runtime/preferences.mjs?build=9f9068287b14'
+import { language as preference } from '../runtime/preferences.mjs?build=98e69779970f'
 const t = (en, ja, zh) => ({ en, ja, 'zh-Hant-TW': zh })[locale]
 const btn = (action, label, arg = '', style = '') =>
   '<button data-do="' + action + '" data-arg="' + esc(arg) + '" class="' + style + '">' + label + '</button>'
@@ -43,6 +43,27 @@ const hint = () => t('Show answer','答えを見る','看答案')
 const next = () => t('Continue','次へ','繼續')
 const rich = tokens => tokens.map(({ t, r }) => !r || ruby.ariaPressed === 'false' ? esc(t) :
   '<ruby>' + esc(t) + '<rt>' + esc(r) + '</rt></ruby>').join('')
+
+function storyBodyMarkup(tokens, sentenceIndex) {
+  if (ruby.ariaPressed !== 'false') return rich(tokens)
+  return tokens.map(({ t, r }, tokenIndex) => {
+    const word = esc(t)
+    if (!r || !/\p{Script=Han}/u.test(t)) return word
+    const id = 'story-reading-' + sentenceIndex + '-' + tokenIndex
+    return '<button type="button" class="story-reading" data-do="story-reading" aria-expanded="false"' +
+      ' aria-label="' + word + '" aria-controls="' + id + '"><ruby><span>' + word +
+      '</span><rt id="' + id + '" hidden>' + esc(r) + '</rt></ruby></button>'
+  }).join('')
+}
+
+function setStoryReading(control, expanded) {
+  const reading = control.querySelector('rt')
+  reading.hidden = !expanded
+  control.setAttribute('aria-expanded', String(expanded))
+  if (expanded) control.setAttribute('aria-describedby', reading.id)
+  else control.removeAttribute('aria-describedby')
+}
+
 const line = (markup, attrs = '') => '<div lang="ja" class="jp line"' + attrs + '>' + markup + '</div>'
 const listenLabel = speed => '▷ ' + (speed === 1 ? t('Listen','聞く','播放') : '0.75×')
 const passageLabel = () => t('Play passage','本文を聞く','播放本文')
@@ -302,9 +323,12 @@ function reading() {
   if (voiceEnabled) content += '<div class="controls passage-controls">' +
     btn('play-passage', passageLabel()) +
     '<span id="passage-status" aria-live="polite" aria-atomic="true"></span></div>'
+  if (ruby.ariaPressed === 'false') content += '<p class="sub">' +
+    t('Select an underlined word to see its reading.', '下線のある語を選ぶと読みが表示されます。',
+      '選取有底線的詞即可查看讀音。') + '</p>'
   content += story.body.map((s,n) => {
     const gloss = t(s.en,'',local?.bodyBase?.[n])
-    return line(rich(body[n]), voiceEnabled ? ' data-passage-sentence' : '') + audio(n) + translation(gloss)
+    return line(storyBodyMarkup(body[n], n), voiceEnabled ? ' data-passage-sentence' : '') + audio(n) + translation(gloss)
   }).join('')
   if (readingOnly) return section(content + nextScene() + storyVocabulary() +
     primary('questions',showQuestions))
@@ -319,7 +343,7 @@ function reading() {
 }
 
 const playAudio = createPracticeAudio(async text => {
-  const { synthesize } = await import('../runtime/marine.mjs?build=9f9068287b14')
+  const { synthesize } = await import('../runtime/marine.mjs?build=98e69779970f')
   return synthesize(text)
 })
 let active
@@ -446,6 +470,12 @@ main.onclick = event => {
   const control = event.target.closest('[data-do]')
   if (!control) return
   const { do: action, arg } = control.dataset
+  if (action === 'story-reading') {
+    const opened = main.querySelector('.story-reading[aria-expanded="true"]')
+    if (opened) setStoryReading(opened, false)
+    if (opened !== control) setStoryReading(control, true)
+    return
+  }
   if (action === 'reset-stories') {
     storyLevel = main.querySelector('#story-level').value = ''
     storyQuery = main.querySelector('#story-query').value = ''
@@ -577,7 +607,7 @@ language.onchange = () => {
 }
 language.disabled = true
 try {
-  deck = await json('./bank.json?build=9f9068287b14')
+  deck = await json('./bank.json?build=98e69779970f')
   furigana = deck.annotations
   sets = groups(deck.items)
   locale = language.value = preference()
